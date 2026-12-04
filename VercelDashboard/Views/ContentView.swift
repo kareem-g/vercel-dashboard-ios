@@ -52,11 +52,12 @@ struct ContentView: View {
             // Bottom clearance so page content never hides under the
             // floating glass pill tab bar.
             .padding(.bottom, 104)
-            VStack {
-                Spacer()
-                GlassTabBar(tab: $tab)
-            }
         }
+        // v6.1 tap fix: the tab bar used to live in a full-screen VStack
+        // layered over the page, which swallowed taps meant for tiles.
+        // As a bottom overlay it is only as large as the pill itself, so
+        // only the pill is hit-testable and page taps reach their tiles.
+        .overlay(alignment: .bottom) { GlassTabBar(tab: $tab) }
         .sheet(isPresented: $showConnect) { ConnectTokenView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .onAppear {
@@ -90,7 +91,7 @@ struct ContentView: View {
                             .foregroundStyle(Bento.background)
                             .frame(width: 46, height: 46)
                             .background(Circle().fill(Bento.amber))
-                            .overlay(Circle().stroke(Color.white.opacity(0.30), lineWidth: 1))
+                            .overlay(Circle().stroke(Color.white.opacity(0.30), lineWidth: 1).allowsHitTesting(false))
                             .shadow(color: Bento.amber.opacity(0.4), radius: 12, y: 4)
                     }
                 }

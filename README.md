@@ -2,7 +2,24 @@
 
 An original, native iOS dashboard for Vercel — built from scratch in SwiftUI.
 
-## v6 — Glass Bento (same Bento Ops layout, glass design language)
+## v6.1 — Tap fix (v6 layout, colors and glass look unchanged)
+
+v6.1 fixes a real bug the user hit on their phone: tabs and tiles did not
+tap. Two causes, both in the glass layer. (1) Every decorative glass
+overlay — the top sheen and hairline border drawn over tiles, chips, the
+tab-bar pill, pill buttons and status pills — was a filled shape sitting
+*on top of* the controls underneath, so it swallowed their taps. All 18
+decorative overlays are now `.allowsHitTesting(false)`, so taps pass
+through to the Button / TextField below; the look is pixel-identical.
+That also fixes the pin toggle inside project tiles, the env-var
+expand/delete buttons, the cron "Run now" button, and the search and
+env-var text fields, which the sheen was covering. (2) The floating tab
+bar lived in a full-screen `VStack` layered over the whole page, which
+swallowed taps meant for tiles. It is now a `.overlay(alignment:
+.bottom)` on the page, so only the pill itself is hit-testable. Layout,
+colors and glass look are exactly v6 — this is a tap fix only.
+
+## v6 — Glass Bento (same Bento Ops layout, glass design language, superseded by v6.1)
 
 v6 keeps the v5 Bento Ops layout exactly — same tile grids, same page
 structure, same warm graphite `#121110` / amber `#FFB224` / peach

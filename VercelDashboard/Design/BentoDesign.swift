@@ -101,6 +101,10 @@ extension View {
     /// A frosted glass surface: SwiftUI material clipped to the shape,
     /// a warm tint behind it (so the frost reads warm graphite, not
     /// grey), a hairline light border and a faint top sheen.
+    /// v6.1 tap fix: the border + sheen overlays are NOT hit-testable —
+    /// they are decoration drawn over the content, and a filled shape
+    /// overlay on top of a Button / TextField swallows its taps. Never
+    /// remove the .allowsHitTesting(false) calls below.
     /// Modifier order matters: the material is the first background
     /// (directly behind the content), the tint sits behind the material.
     func glassSurface(
@@ -114,10 +118,12 @@ extension View {
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .stroke(Bento.glassBorder, lineWidth: 1)
+                    .allowsHitTesting(false)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .fill(Bento.glassSheen)
+                    .allowsHitTesting(false)
             )
     }
 
@@ -129,13 +135,13 @@ extension View {
             self
                 .background(.thinMaterial, in: Capsule())
                 .background(Capsule().fill(Bento.amber))
-                .overlay(Capsule().stroke(Color.white.opacity(0.30), lineWidth: 1))
-                .overlay(Capsule().fill(Bento.glassSheen))
+                .overlay(Capsule().stroke(Color.white.opacity(0.30), lineWidth: 1).allowsHitTesting(false))
+                .overlay(Capsule().fill(Bento.glassSheen).allowsHitTesting(false))
         } else {
             self
                 .background(.ultraThinMaterial, in: Capsule())
                 .background(Capsule().fill(Bento.surface.opacity(0.5)))
-                .overlay(Capsule().stroke(Bento.glassBorder, lineWidth: 1))
+                .overlay(Capsule().stroke(Bento.glassBorder, lineWidth: 1).allowsHitTesting(false))
         }
     }
 
@@ -144,7 +150,7 @@ extension View {
         self
             .background(.ultraThinMaterial, in: Circle())
             .background(Circle().fill(Bento.surface.opacity(0.5)))
-            .overlay(Circle().stroke(Bento.glassBorder, lineWidth: 1))
+            .overlay(Circle().stroke(Bento.glassBorder, lineWidth: 1).allowsHitTesting(false))
     }
 }
 
@@ -232,8 +238,8 @@ struct GlassTabBar: View {
         .padding(.vertical, 6)
         .background(.thinMaterial, in: Capsule())
         .background(Capsule().fill(Bento.surface.opacity(0.55)))
-        .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
-        .overlay(Capsule().fill(Bento.glassSheen))
+        .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1).allowsHitTesting(false))
+        .overlay(Capsule().fill(Bento.glassSheen).allowsHitTesting(false))
         .shadow(color: .black.opacity(0.45), radius: 24, y: 10)
         .padding(.horizontal, 20)
         .padding(.bottom, 12)
@@ -259,8 +265,8 @@ struct BentoTile<Content: View>: View {
                 .padding(16)
                 .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Bento.amber))
-                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.30), lineWidth: 1))
-                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Bento.glassSheenStrong))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.30), lineWidth: 1).allowsHitTesting(false))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Bento.glassSheenStrong).allowsHitTesting(false))
                 .shadow(color: Bento.amber.opacity(0.35), radius: 16, y: 6)
         } else {
             content
@@ -312,7 +318,7 @@ struct StatusPill: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .background(Capsule().fill(pillBackground))
-        .overlay(Capsule().stroke(pillText.opacity(0.35), lineWidth: 1))
+        .overlay(Capsule().stroke(pillText.opacity(0.35), lineWidth: 1).allowsHitTesting(false))
     }
 
     private var pillDot: Color {
@@ -411,7 +417,7 @@ struct AmberPillButton: View {
             .padding(.horizontal, 24)
             .padding(.vertical, 14)
             .background(Capsule().fill(Bento.amber))
-            .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1))
+            .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1).allowsHitTesting(false))
             .shadow(color: Bento.amber.opacity(0.35), radius: 16, y: 6)
         }
         .buttonStyle(.plain)
@@ -448,7 +454,7 @@ struct PeachPillButton: View {
                 .padding(.horizontal, 20)
                 .padding(.vertical, 11)
                 .background(Capsule().fill(Bento.peach))
-                .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1))
+                .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1).allowsHitTesting(false))
         }
         .buttonStyle(.plain)
     }
