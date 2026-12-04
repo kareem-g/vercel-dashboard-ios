@@ -1,8 +1,9 @@
 import SwiftUI
 
-// Concept A navigation: a floating pill tab bar — Overview · Projects ·
-// Deploys · Logs · More — over the obsidian canvas. "More" holds
-// Analytics, Usage, Alerts, Settings and Connect.
+// Concept C · Bento Ops navigation — a solid warm-graphite bottom bar
+// (board: "Bottom bar · Tile grid"), not a floating pill. Tabs: Home ·
+// Projects · Deploys · Logs · More. "More" holds Analytics, Usage, Alerts,
+// Settings and Connect as a tile launcher grid.
 
 enum Tab: String, CaseIterable {
     case overview, projects, deployments, logs, more
@@ -34,7 +35,7 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            ObsidianBackground()
+            BentoBackground()
             VStack(spacing: 0) {
                 header
                 switch tab {
@@ -44,13 +45,8 @@ struct ContentView: View {
                 case .logs: LogsHomeView()
                 case .more: MoreView()
                 }
-                Spacer(minLength: 96)
-            }
-            VStack {
-                Spacer()
-                glassTabBar
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 12)
+                Spacer(minLength: 0)
+                bottomBar
             }
         }
         .sheet(isPresented: $showConnect) { ConnectTokenView() }
@@ -65,38 +61,37 @@ struct ContentView: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(headerTitle)
-                        .font(.serifTitle(34))
-                        .foregroundStyle(.white)
+                        .font(.bentoTitle(32))
+                        .foregroundStyle(Bento.text)
                     Text(headerSubtitle)
-                        .font(.monoLabel())
-                        .tracking(2)
-                        .foregroundStyle(Glass.muted)
+                        .font(.bentoLabel(13))
+                        .foregroundStyle(Bento.muted)
                 }
                 Spacer()
                 HStack(spacing: 10) {
                     Button { showSettings = true } label: {
                         Image(systemName: "gearshape")
                             .font(.system(size: 17, weight: .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Bento.text)
                             .frame(width: 46, height: 46)
-                            .background(Circle().fill(.white.opacity(0.08)))
-                            .overlay(Circle().stroke(Glass.cardBorder, lineWidth: 1))
+                            .background(Circle().fill(Bento.surface2))
+                            .overlay(Circle().stroke(Bento.border, lineWidth: 1))
                     }
                     Button { showConnect = true } label: {
                         Image(systemName: "plus")
                             .font(.system(size: 17, weight: .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Bento.background)
                             .frame(width: 46, height: 46)
-                            .background(Circle().fill(Glass.pink))
-                            .shadow(color: Glass.pink.opacity(0.4), radius: 12, y: 4)
+                            .background(Circle().fill(Bento.amber))
+                            .shadow(color: Bento.amber.opacity(0.4), radius: 12, y: 4)
                     }
                 }
             }
-            MonoStatusLabel(
+            StatusLabel(
                 text: state.isDemoMode
-                    ? "\(state.projects.count) projects · Demo Mode · No token"
+                    ? "\(state.projects.count) projects · Demo mode · No token"
                     : "\(state.projects.count) projects · \(state.selectedTeam?.displayName ?? "Personal") · Live",
-                dot: state.isDemoMode ? Glass.amber : Glass.green
+                dot: state.isDemoMode ? Bento.amber : Bento.success
             )
         }
         .padding(.horizontal, 20)
@@ -115,15 +110,15 @@ struct ContentView: View {
 
     private var headerSubtitle: String {
         switch tab {
-        case .overview: return "All projects at a glance"
-        case .projects: return "Search · Pin · Switch team"
-        case .deployments: return "Production & preview"
-        case .logs: return "Build & runtime logs"
-        case .more: return "Analytics · Usage · Alerts"
+        case .overview: return "Your whole account, at a glance"
+        case .projects: return "Search, pin, switch team"
+        case .deployments: return "Production and preview"
+        case .logs: return "Build and runtime logs"
+        case .more: return "Analytics, usage, alerts"
         }
     }
 
-    private var glassTabBar: some View {
+    private var bottomBar: some View {
         HStack(spacing: 0) {
             ForEach(Tab.allCases, id: \.self) { item in
                 Button {
@@ -133,17 +128,18 @@ struct ContentView: View {
                         Image(systemName: item.icon)
                             .font(.system(size: 20, weight: .semibold))
                         Text(item.title)
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        Capsule()
+                            .fill(tab == item ? Bento.amber : Color.clear)
+                            .frame(width: 20, height: 3)
                     }
-                    .foregroundStyle(tab == item ? .white : Glass.faint)
+                    .foregroundStyle(tab == item ? Bento.text : Bento.faint)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .background(tab == item ? Color.white.opacity(0.10) : Color.clear)
-                    .clipShape(Capsule())
+                    .padding(.top, 10)
+                    .padding(.bottom, 12)
                 }
             }
         }
-        .padding(6)
-        .glassTabBarStyle()
+        .bentoBottomBarStyle()
     }
 }

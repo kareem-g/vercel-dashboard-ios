@@ -74,9 +74,9 @@ import SwiftUI
 extension DeploymentState {
     var color: Color {
         switch self {
-        case .ready: return Glass.green
-        case .building, .queued, .initializing: return Glass.amber
-        case .error: return Glass.red
+        case .ready: return Bento.success
+        case .building, .queued, .initializing: return Bento.amber
+        case .error: return Bento.red
         case .canceled, .unknown: return Color.gray
         }
     }

@@ -2,7 +2,29 @@
 
 An original, native iOS dashboard for Vercel — built from scratch in SwiftUI.
 
-## v4 — Obsidian Glass redesign (approved Concept A)
+## v5 — Bento Ops redesign (approved Concept C)
+
+The whole UI was rebuilt from scratch in the Bento Ops style, approved from
+the relayout board: warm graphite `#121110` canvas, surface `#1E1C1A`,
+surface 2 `#2A2724`, border `#35312D`, text `#FFF8EE`, muted `#B8AEA0`,
+amber accent `#FFB224`, peach `#FF7A59` for secondary actions, success
+`#6EE7A0`. Type is rounded bold (Manrope feel) with sentence case
+everywhere — no all-caps kickers — and monospace only for commit hashes,
+URLs, schedules and log lines. Every page is a modular bento tile grid:
+Home is 1 large visitors tile + 2 medium (deploys, errors) + 3 small
+(spend, domains, cron) tiles; Projects is a 2-column tile grid with a live
+pulse dot; Deployments is a tile timeline with the status colour filling
+the tile edge; Analytics is a tile wall with tap-to-expand charts; Usage
+is small tiles with big numbers; Domains tiles carry an expiry ring;
+Env Vars are one tile per variable, tap to expand; Cron is small tiles
+with the next run big; Alerts and Settings are tile groups with icons;
+More is a tile launcher grid. Navigation is a solid warm-graphite bottom
+bar (Home · Projects · Deploys · Logs · More) with an amber active
+indicator. All v4 features are kept — nothing was dropped.
+It is **not** a clone of Vercat, Vamp Control, or any other app, and it contains
+no code, assets, or branding from those apps.
+
+## v4 — Obsidian Glass redesign (approved Concept A, superseded by v5)
 
 The whole UI was rebuilt from scratch in the Obsidian Glass style: obsidian
 black `#0A0A0B` canvas with a slate-blue radial glow, frosted glass cards
@@ -134,9 +156,9 @@ Download the IPA from the run's Artifacts.
   `/v9/projects/{id}/domains`, `/v9/projects/{id}/env`, `/v1/usage`.
   Cron listing and Web Analytics use the endpoints available on your plan
   and fall back to labelled Demo data when the API does not return them.
-- Design: dark glass / Liquid Glass style — `.ultraThinMaterial` cards,
-  serif display type, monospaced status labels, pink `#FA2E52` accent.
-  On iOS 26 the material automatically picks up the system glass look.
+- Design: Bento Ops — warm graphite tiles, amber `#FFB224` accent, rounded
+  bold type, sentence case, monospace only for hashes / URLs / schedules.
+  On iOS 26 the materials automatically pick up the system glass look.
 - File layout: `Models/`, `Services/` (API, Keychain, Demo data, AppState),
   `ViewModels/`, `Views/`, `Design/` (theme + glass components).
 

@@ -1,10 +1,11 @@
 import SwiftUI
 import UIKit
 
-// Concept A · Logs — dashboard-style log feed.
-// Top-level Logs tab picks a deployment, then shows the terminal:
-// level chips, search, a Live toggle, copy, and "Hand off to AI"
-// which shares the failing build to ChatGPT / Claude via the share sheet.
+// Concept C · Bento Ops — Logs.
+// Board: "Tile header + terminal tile below. Logs framed as one big tile."
+// Top-level Logs tab picks a deployment (wide status-edge tiles), then
+// shows the log terminal: level chips, search, Live toggle, copy, and
+// "Hand off to AI" which shares the failing build via the share sheet.
 
 /// Top-level Logs tab: pick a deployment, then open its terminal.
 struct LogsHomeView: View {
@@ -16,16 +17,17 @@ struct LogsHomeView: View {
             VStack(alignment: .leading, spacing: 16) {
                 SectionHeader(title: "Pick a deployment", trailing: "\(state.deployments.count) total")
                 ForEach(state.deployments.sorted { ($0.createdAt ?? 0) > ($1.createdAt ?? 0) }) { deployment in
-                    DeploymentRow(deployment: deployment) { selectedDeployment = deployment }
+                    DeploymentTile(deployment: deployment) { selectedDeployment = deployment }
                 }
                 if state.deployments.isEmpty {
-                    GlassCard {
-                        Text("No deployments yet.").font(.system(size: 15)).foregroundStyle(Glass.muted)
+                    BentoTile {
+                        Text("No deployments yet.").font(.bentoBody(15)).foregroundStyle(Bento.muted)
                     }
                 }
             }
             .padding(.horizontal, 20)
             .padding(.top, 16)
+            .padding(.bottom, 20)
         }
         .refreshable { await state.refreshAll() }
         .sheet(item: $selectedDeployment) { deployment in LogsView(deployment: deployment) }
@@ -40,16 +42,20 @@ struct LogsView: View {
 
     var body: some View {
         ZStack {
-            ObsidianBackground()
+            BentoBackground()
             VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        StatusPill(state: deployment.displayState)
-                        Spacer()
-                        Toggle("Live", isOn: $vm.isLive).toggleStyle(.switch).tint(Glass.pink)
+                // Tile header.
+                BentoTile {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            StatusPill(state: deployment.displayState)
+                            Spacer()
+                            Toggle("Live", isOn: $vm.isLive).toggleStyle(.switch).tint(Bento.amber)
+                        }
+                        Text("Build logs").font(.bentoTitle(28)).foregroundStyle(Bento.text)
+                        StatusLabel(text: "\(deployment.name ?? "") · \(deployment.branch ?? "main")", dot: deployment.displayState.color)
                     }
-                    Text("Build Logs").font(.serifTitle(28)).foregroundStyle(.white)
-                    MonoStatusLabel(text: "\(deployment.name ?? "") · \(deployment.branch ?? "main")", dot: deployment.displayState.color)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 HStack(spacing: 8) {
                     ForEach(["All", "info", "warning", "error"], id: \.self) { level in
@@ -57,38 +63,39 @@ struct LogsView: View {
                     }
                 }
                 SearchField(text: $vm.searchText, placeholder: "Filter logs")
+                // Terminal tile — the whole log feed is one big tile.
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
                         ForEach(Array(vm.filtered.enumerated()), id: \.offset) { _, event in
                             HStack(alignment: .top, spacing: 10) {
-                                Text(event.displayLevel.uppercased())
+                                Text(event.displayLevel)
                                     .font(.monoLabel(10))
                                     .foregroundStyle(levelColor(event.displayLevel))
                                     .frame(width: 62, alignment: .leading)
                                 Text(event.message)
                                     .font(.monoBody())
-                                    .foregroundStyle(.white.opacity(0.9))
+                                    .foregroundStyle(Bento.text.opacity(0.9))
                                 Spacer()
                             }
                         }
                         if vm.filtered.isEmpty {
                             Text("No log lines match.")
-                                .font(.system(size: 14))
-                                .foregroundStyle(Glass.muted)
+                                .font(.bentoBody(14))
+                                .foregroundStyle(Bento.muted)
                                 .padding(.vertical, 8)
                         }
                     }
                     .padding(14)
-                    .background(RoundedRectangle(cornerRadius: 16).fill(Color.black.opacity(0.7)))
-                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(Glass.cardBorder, lineWidth: 1))
+                    .background(RoundedRectangle(cornerRadius: 20).fill(Bento.tileDark))
+                    .overlay(RoundedRectangle(cornerRadius: 20).stroke(Bento.border, lineWidth: 1))
                 }
                 HStack(spacing: 12) {
-                    GlassPillButton(title: "Copy logs") {
+                    BentoPillButton(title: "Copy logs") {
                         UIPasteboard.general.string = vm.filtered.map(\.message).joined(separator: "\n")
                     }
-                    GlassPillButton(title: "Hand off to AI") { showShare = true }
+                    BentoPillButton(title: "Hand off to AI") { showShare = true }
                     Spacer()
-                    Text("\(vm.filtered.count) lines").font(.monoBody(11)).foregroundStyle(Glass.faint)
+                    Text("\(vm.filtered.count) lines").font(.monoBody(11)).foregroundStyle(Bento.faint)
                 }
                 .sheet(isPresented: $showShare) {
                     ShareSheet(text: "Failing build for \(deployment.name ?? "") (\(deployment.branch ?? "")):\n" + vm.filtered.map(\.message).joined(separator: "\n"))
@@ -104,21 +111,21 @@ struct LogsView: View {
         return Button {
             vm.levelFilter = level
         } label: {
-            Text(level.uppercased())
+            Text(level)
                 .font(.monoLabel(11))
-                .tracking(1)
-                .foregroundStyle(selected ? .white : Glass.muted)
+                .foregroundStyle(selected ? Bento.background : Bento.muted)
                 .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(Capsule().fill(selected ? Glass.pink : Color.white.opacity(0.08)))
+                .background(Capsule().fill(selected ? Bento.amber : Bento.surface2))
+                .overlay(Capsule().stroke(selected ? Color.clear : Bento.border, lineWidth: 1))
         }
         .buttonStyle(.plain)
     }
 
     private func levelColor(_ level: String) -> Color {
         switch level.lowercased() {
-        case "warning": return Glass.amber
-        case "error": return Glass.red
-        default: return Glass.green
+        case "warning": return Bento.amber
+        case "error": return Bento.red
+        default: return Bento.success
         }
     }
 }

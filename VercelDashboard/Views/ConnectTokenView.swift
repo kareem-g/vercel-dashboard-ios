@@ -1,8 +1,9 @@
 import SwiftUI
 
-// Concept A · Connect Token.
-// Serif hero, Keychain promise, a black secure-field card, the steps to
-// create a token, a terminal card, and Demo Mode as the quiet alternative.
+// Concept C · Bento Ops — Connect Token.
+// Bold rounded hero, Keychain promise tile, a warm secure-field tile,
+// the steps to create a token, a log tile, and Demo Mode as the quiet
+// alternative. Amber primary action, peach secondary.
 
 struct ConnectTokenView: View {
     @EnvironmentObject var state: AppState
@@ -11,56 +12,56 @@ struct ConnectTokenView: View {
 
     var body: some View {
         ZStack {
-            ObsidianBackground()
+            BentoBackground()
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Connect\nVercel").font(.serifTitle(36)).foregroundStyle(.white)
-                        MonoStatusLabel(text: "Token stays in Keychain · Sent only to api.vercel.com", dot: Glass.green)
+                        Text("Connect\nVercel").font(.bentoTitle(36)).foregroundStyle(Bento.text)
+                        StatusLabel(text: "Token stays in Keychain · Sent only to api.vercel.com", dot: Bento.success)
                     }
-                    GlassCard {
+                    BentoTile {
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("PERSONAL ACCESS TOKEN").font(.monoLabel(10)).tracking(2).foregroundStyle(Glass.muted)
+                            TileLabel(text: "Personal access token")
                             SecureField("Paste token here", text: $vm.tokenInput)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .font(.monoBody())
                                 .padding(12)
-                                .background(Color.black.opacity(0.5))
+                                .background(Bento.tileDark)
                                 .clipShape(RoundedRectangle(cornerRadius: 12))
                             Text("Create one at vercel.com → Settings → Tokens. Give it read + write scopes for projects and deployments.")
-                                .font(.system(size: 13)).foregroundStyle(Glass.muted)
+                                .font(.bentoBody(13)).foregroundStyle(Bento.muted)
                             if let message = vm.message {
-                                Text(message).font(.system(size: 13, weight: .semibold)).foregroundStyle(Glass.amber)
+                                Text(message).font(.bentoBody(13)).foregroundStyle(Bento.amber)
                             }
                             HStack(spacing: 12) {
-                                PinkPillButton(title: vm.isSaving ? "Connecting…" : "Connect", systemImage: "arrow.right") {
+                                AmberPillButton(title: vm.isSaving ? "Connecting…" : "Connect", systemImage: "arrow.right") {
                                     Task { await vm.connect(using: state); if state.isConnected { dismiss() } }
                                 }
                                 .disabled(vm.isSaving)
-                                GlassPillButton(title: "Demo Mode") {
+                                PeachPillButton(title: "Demo mode") {
                                     state.enterDemoMode(); dismiss()
                                 }
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    GlassCard {
+                    BentoTile {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("HOW IT WORKS").font(.monoLabel(10)).tracking(2).foregroundStyle(Glass.muted)
+                            TileLabel(text: "How it works")
                             howRow(number: "1", text: "Create a token on vercel.com")
                             howRow(number: "2", text: "Paste it here — it is validated, then saved to the Keychain")
                             howRow(number: "3", text: "Your projects, deployments and logs load live")
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    TerminalCard(lines: [
-                        ("# your token never leaves this phone", Glass.green),
-                        ("$ vercel token --save-to-keychain", .white),
-                        ("# except to api.vercel.com", Glass.green)
+                    LogTile(lines: [
+                        ("# your token never leaves this phone", Bento.success),
+                        ("$ vercel token --save-to-keychain", Bento.text),
+                        ("# except to api.vercel.com", Bento.success)
                     ])
                     if state.isConnected {
-                        GlassPillButton(title: "Disconnect token") { state.disconnect() }
+                        BentoPillButton(title: "Disconnect token") { state.disconnect() }
                     }
                 }
                 .padding(20)
@@ -71,11 +72,11 @@ struct ConnectTokenView: View {
     private func howRow(number: String, text: String) -> some View {
         HStack(spacing: 12) {
             Text(number)
-                .font(.monoLabel())
-                .foregroundStyle(.white)
+                .font(.bentoLabel(13))
+                .foregroundStyle(Bento.background)
                 .frame(width: 28, height: 28)
-                .background(Circle().fill(Glass.pink))
-            Text(text).font(.system(size: 14)).foregroundStyle(.white)
+                .background(Circle().fill(Bento.amber))
+            Text(text).font(.bentoBody(14)).foregroundStyle(Bento.text)
             Spacer()
         }
     }

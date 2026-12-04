@@ -1,9 +1,9 @@
 import SwiftUI
 
-// Concept A · Deployment Detail.
-// Hero status card with the Concept A pill, commit facts in SF Mono,
-// a 2×2 actions grid behind a confirmation alert, a live build-log
-// terminal preview, and the preview URL as a blue link.
+// Concept C · Bento Ops — Deployment Detail.
+// Board: "Tiles for meta / build / logs stacked. Consistent with Home
+// language." Status tile, meta tile, 2×2 action tiles behind a
+// confirmation alert, a live build-log tile, preview URL as an amber link.
 
 struct DeploymentDetailView: View {
     let deployment: VercelDeployment
@@ -15,22 +15,27 @@ struct DeploymentDetailView: View {
 
     var body: some View {
         ZStack {
-            ObsidianBackground()
+            BentoBackground()
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            StatusPill(state: deployment.displayState)
-                            Spacer()
-                            Text((deployment.target ?? "").uppercased())
-                                .font(.monoLabel(10)).tracking(2).foregroundStyle(Glass.muted)
+                VStack(alignment: .leading, spacing: 16) {
+                    // Status tile.
+                    BentoTile {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                StatusPill(state: deployment.displayState)
+                                Spacer()
+                                Text(deployment.target ?? "")
+                                    .font(.bentoLabel(12)).foregroundStyle(Bento.muted)
+                            }
+                            Text(deployment.name ?? "Deployment")
+                                .font(.bentoTitle(30)).foregroundStyle(Bento.text)
+                            Text(deployment.commitMessage ?? "")
+                                .font(.bentoBody(15)).foregroundStyle(Bento.muted)
                         }
-                        Text(deployment.name ?? "Deployment")
-                            .font(.serifTitle(30)).foregroundStyle(.white)
-                        Text(deployment.commitMessage ?? "")
-                            .font(.system(size: 15)).foregroundStyle(Glass.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    GlassCard {
+                    // Meta tile.
+                    BentoTile {
                         VStack(alignment: .leading, spacing: 10) {
                             detailRow("Branch", deployment.branch ?? "main", mono: true)
                             detailRow("Commit", shortSha(deployment.commitSha), mono: true)
@@ -44,9 +49,9 @@ struct DeploymentDetailView: View {
                         Link(destination: url) {
                             HStack {
                                 Image(systemName: "safari")
-                                Text("Open preview").font(.system(size: 15, weight: .semibold))
+                                Text("Open preview").font(.system(size: 15, weight: .semibold, design: .rounded))
                             }
-                            .foregroundStyle(Glass.blue)
+                            .foregroundStyle(Bento.link)
                         }
                     }
                     SectionHeader(title: "Actions")
@@ -57,22 +62,22 @@ struct DeploymentDetailView: View {
                             } label: {
                                 HStack(spacing: 8) {
                                     Image(systemName: actionIcon(action))
-                                    Text(action.label).font(.system(size: 15, weight: .semibold))
+                                    Text(action.label).font(.system(size: 15, weight: .semibold, design: .rounded))
                                 }
-                                .foregroundStyle(.white)
+                                .foregroundStyle(action.isDestructive ? Bento.red : Bento.text)
                                 .frame(maxWidth: .infinity).padding(.vertical, 14)
-                                .background(RoundedRectangle(cornerRadius: 16).fill(action.isDestructive ? Glass.red.opacity(0.22) : Color.white.opacity(0.09)))
-                                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Glass.cardBorder, lineWidth: 1))
+                                .background(RoundedRectangle(cornerRadius: 16).fill(action.isDestructive ? Bento.redSoft : Bento.surface2))
+                                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Bento.border, lineWidth: 1))
                             }
                             .buttonStyle(.plain)
                         }
                     }
                     if let message = vm.actionMessage {
-                        Text(message).font(.system(size: 13, weight: .semibold)).foregroundStyle(Glass.amber)
+                        Text(message).font(.bentoBody(13)).foregroundStyle(Bento.amber)
                     }
                     SectionHeader(title: "Build log", trailing: "Live")
-                    TerminalCard(lines: logPreviewLines)
-                    PinkPillButton(title: "View full logs") { showLogs = true }
+                    LogTile(lines: logPreviewLines)
+                    AmberPillButton(title: "View full logs") { showLogs = true }
                 }
                 .padding(20)
             }
@@ -94,7 +99,7 @@ struct DeploymentDetailView: View {
     private var logPreviewLines: [(String, Color)] {
         let events = Array(logsVM.events.prefix(6))
         if events.isEmpty {
-            return [("# no log lines yet — open full logs to refresh", Glass.faint)]
+            return [("# no log lines yet — open full logs to refresh", Bento.faint)]
         }
         return events.map { event in
             (event.message, levelColor(event.displayLevel))
@@ -103,19 +108,19 @@ struct DeploymentDetailView: View {
 
     private func levelColor(_ level: String) -> Color {
         switch level.lowercased() {
-        case "warning": return Glass.amber
-        case "error": return Glass.red
-        default: return Glass.green
+        case "warning": return Bento.amber
+        case "error": return Bento.red
+        default: return Bento.success
         }
     }
 
     private func detailRow(_ label: String, _ value: String, mono: Bool) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Text(label.uppercased()).font(.monoLabel(10)).tracking(1).foregroundStyle(Glass.muted)
+            Text(label).font(.bentoLabel(12)).foregroundStyle(Bento.muted)
                 .frame(width: 72, alignment: .leading)
             Text(value)
-                .font(mono ? .monoBody() : .system(size: 14))
-                .foregroundStyle(.white)
+                .font(mono ? .monoBody() : .bentoBody(14))
+                .foregroundStyle(Bento.text)
             Spacer()
         }
     }
