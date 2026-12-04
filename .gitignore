@@ -1,0 +1,11 @@
+.DS_Store
+*.xcuserstate
+*.xcworkspace/xcuserdata/
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.mobileprovision
+*.p12
+ExportOptions.plist
+xcuserdata/

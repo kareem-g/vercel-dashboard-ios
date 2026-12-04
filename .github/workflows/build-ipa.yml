@@ -1,0 +1,137 @@
+name: Build IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+env:
+  SCHEME: VercelDashboard
+  PROJECT: VercelDashboard.xcodeproj
+  BUNDLE_ID: ${{ secrets.BUNDLE_ID }}
+
+jobs:
+  build-ipa:
+    name: Build IPA
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 16
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.app/Contents/Developer || sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          xcodebuild -version
+
+      - name: Install signing certificate (if provided)
+        if: ${{ secrets.APPLE_CERTIFICATE_P12 != '' }}
+        env:
+          CERT_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          CERT_PASSWORD: ${{ secrets.CERTIFICATE_PASSWORD }}
+        run: |
+          echo "$CERT_P12" | base64 --decode > /tmp/cert.p12
+          security create-keychain -p "" build.keychain
+          security set-keychain-settings -lut 21600 build.keychain
+          security unlock-keychain -p "" build.keychain
+          security import /tmp/cert.p12 -k build.keychain -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "" build.keychain
+          security list-keychains -d user -s build.keychain login.keychain
+
+      - name: Install provisioning profile (if provided)
+        if: ${{ secrets.PROVISIONING_PROFILE != '' }}
+        run: |
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          echo "${{ secrets.PROVISIONING_PROFILE }}" | base64 --decode > ~/Library/MobileDevice/Provisioning\ Profiles/profile.mobileprovision
+          ls ~/Library/MobileDevice/Provisioning\ Profiles/
+
+      - name: Generate ExportOptions.plist
+        run: |
+          TEAM_ID="${{ secrets.APPLE_TEAM_ID }}"
+          BUNDLE="${BUNDLE_ID:-dev.example.vercel-dashboard}"
+          PROFILE_NAME="${{ secrets.APPLE_PROFILE_NAME }}"
+          if [ -n "${{ secrets.APPLE_CERTIFICATE_P12 }}" ] && [ -n "${{ secrets.PROVISIONING_PROFILE }}" ] && [ -z "$PROFILE_NAME" ]; then
+            echo "::error::Signed build needs the APPLE_PROFILE_NAME secret — the exact name of your provisioning profile (Settings → Secrets and variables → Actions). Add it and re-run; without it the export step would fail after archiving."
+            exit 1
+          fi
+          PROFILE_NAME="${PROFILE_NAME:-PROFILE_NAME}"
+          cat > ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>ad-hoc</string>
+            <key>teamID</key>
+            <string>${TEAM_ID}</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${BUNDLE}</key>
+              <string>${PROFILE_NAME}</string>
+            </dict>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>stripSwiftSymbols</key>
+            <true/>
+          </dict>
+          </plist>
+          PLIST
+          cat ExportOptions.plist
+
+      - name: Archive (signed, if secrets present)
+        if: ${{ secrets.APPLE_CERTIFICATE_P12 != '' && secrets.PROVISIONING_PROFILE != '' }}
+        run: |
+          BUNDLE="${BUNDLE_ID:-dev.example.vercel-dashboard}"
+          xcodebuild archive \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath build/VercelDashboard.xcarchive \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE" \
+            DEVELOPMENT_TEAM="${{ secrets.APPLE_TEAM_ID }}" \
+            CODE_SIGN_STYLE=Manual
+
+      - name: Export IPA (signed)
+        if: ${{ secrets.APPLE_CERTIFICATE_P12 != '' && secrets.PROVISIONING_PROFILE != '' }}
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath build/VercelDashboard.xcarchive \
+            -exportPath build/ipa \
+            -exportOptionsPlist ExportOptions.plist
+
+      - name: Build unsigned IPA fallback (no signing secrets)
+        if: ${{ secrets.APPLE_CERTIFICATE_P12 == '' || secrets.PROVISIONING_PROFILE == '' }}
+        run: |
+          echo "No signing secrets found — building an UNSIGNED .app and packaging it as an unsigned IPA."
+          echo "An unsigned IPA cannot be installed on a locked iPhone directly; sign it with AltStore / Sideloadly, or add the secrets above for a signed build."
+          xcodebuild build \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            PRODUCT_BUNDLE_IDENTIFIER="${BUNDLE_ID:-dev.example.vercel-dashboard}"
+          APP_PATH=$(find build/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "::error::No .app found under build/DerivedData/Build/Products/Release-iphoneos"
+            find build/DerivedData -maxdepth 4 -name "*.app" | head
+            exit 1
+          fi
+          echo "App at $APP_PATH"
+          mkdir -p build/ipa/Payload
+          cp -R "$APP_PATH" build/ipa/Payload/
+          cd build/ipa && zip -r ../VercelDashboard-unsigned.ipa Payload && cd ../..
+          ls -lh build/*.ipa build/ipa/*.ipa || true
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VercelDashboard-IPA
+          path: |
+            build/ipa/*.ipa
+            build/*.ipa
+          if-no-files-found: error
+          retention-days: 30
