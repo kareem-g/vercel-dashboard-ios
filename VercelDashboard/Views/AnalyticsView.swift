@@ -20,7 +20,7 @@ struct AnalyticsView: View {
                 analyticsList(title: "Devices", rows: vm.summary.devices)
                 if state.isDemoMode {
                     Text("DEMO — sample analytics. Connect a token with Web Analytics enabled to see live numbers.")
-                        .font(.monoLabel(size: 11)).foregroundStyle(Glass.amber)
+                        .font(.monoLabel(11)).foregroundStyle(Glass.amber)
                 }
             }
             .padding(.horizontal, 20)

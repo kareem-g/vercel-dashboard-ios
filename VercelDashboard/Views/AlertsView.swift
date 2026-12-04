@@ -22,7 +22,7 @@ struct AlertsView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(alert.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
                                 Text(alert.body).font(.system(size: 13)).foregroundStyle(Glass.muted)
-                                Text(alert.date.formatted(date: .abbreviated, time: .shortened)).font(.monoBody(size: 11)).foregroundStyle(Glass.faint)
+                                Text(alert.date.formatted(date: .abbreviated, time: .shortened)).font(.monoBody(11)).foregroundStyle(Glass.faint)
                             }
                             Spacer()
                             if !alert.isRead { Circle().fill(Glass.pink).frame(width: 9, height: 9) }

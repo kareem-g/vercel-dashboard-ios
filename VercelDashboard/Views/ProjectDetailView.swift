@@ -74,7 +74,7 @@ struct ProjectDetailView: View {
             GlassCard {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Add variable").font(.monoLabel()).foregroundStyle(Glass.muted)
-                    TextField("KEY", text: $vm.newEnvKey).font(.monoBody()).textInputAutocapitalization(.allCharacters)
+                    TextField("KEY", text: $vm.newEnvKey).font(.monoBody()).textInputAutocapitalization(.never)
                     SecureField("Value", text: $vm.newEnvValue).font(.monoBody())
                     Picker("Target", selection: $vm.newEnvTarget) {
                         Text("production").tag("production"); Text("preview").tag("preview"); Text("development").tag("development")

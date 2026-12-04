@@ -29,8 +29,8 @@ struct LogsView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(Array(vm.filtered.enumerated()), id: \.offset) { _, event in
                             HStack(alignment: .top, spacing: 8) {
-                                Text(event.displayLevel.uppercased()).font(.monoLabel(size: 10))
-                                    .foregroundStyle(event.displayLevel == "warning" ? Glass.amber : event.displayLevel == "error" ? Glass.red : Glass.green)
+                                Text(event.displayLevel.uppercased()).font(.monoLabel(10))
+                                    .foregroundStyle(levelColor(event.displayLevel))
                                     .frame(width: 62, alignment: .leading)
                                 Text(event.message).font(.monoBody()).foregroundStyle(.white.opacity(0.9))
                             }
@@ -55,6 +55,14 @@ struct LogsView: View {
             .padding(20)
         }
         .task { await vm.load(deployment: deployment, state: state) }
+    }
+
+    private func levelColor(_ level: String) -> Color {
+        switch level {
+        case "warning": return Glass.amber
+        case "error": return Glass.red
+        default: return Glass.green
+        }
     }
 }
 

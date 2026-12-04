@@ -49,7 +49,7 @@ struct UsageView: View {
                     Text(error).font(.system(size: 13, weight: .semibold)).foregroundStyle(Glass.amber)
                 }
                 if state.isDemoMode {
-                    Text("DEMO — sample usage figures, not your real Vercel bill.").font(.monoLabel(size: 11)).foregroundStyle(Glass.amber)
+                    Text("DEMO — sample usage figures, not your real Vercel bill.").font(.monoLabel(11)).foregroundStyle(Glass.amber)
                 }
             }
             .padding(.horizontal, 20)

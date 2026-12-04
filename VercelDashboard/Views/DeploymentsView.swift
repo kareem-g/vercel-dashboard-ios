@@ -65,7 +65,7 @@ struct DeploymentRow: View {
                     Text("\(deployment.branch ?? "main") · \(deployment.commitMessage ?? "")")
                         .font(.system(size: 13)).foregroundStyle(Glass.muted).lineLimit(1)
                     Text("\(deployment.displayState.label) · \(deployment.target ?? "") · \(deployment.author ?? "")")
-                        .font(.monoBody(size: 11)).foregroundStyle(Glass.faint)
+                        .font(.monoBody(11)).foregroundStyle(Glass.faint)
                 }
                 Spacer()
                 Image(systemName: "chevron.right").foregroundStyle(Glass.faint)
