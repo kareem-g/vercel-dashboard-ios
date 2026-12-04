@@ -1,6 +1,17 @@
 # Vercel Dashboard — native iOS app (SwiftUI)
 
 An original, native iOS dashboard for Vercel — built from scratch in SwiftUI.
+
+## v4 — Obsidian Glass redesign (approved Concept A)
+
+The whole UI was rebuilt from scratch in the Obsidian Glass style: obsidian
+black `#0A0A0B` canvas with a slate-blue radial glow, frosted glass cards
+(white 8–12% fill, 12% border), SF Pro Display 28–34pt titles, SF Pro Text
+body, SF Mono only for commit hashes and URLs, green only for “Ready”, red
+reserved for failures, blue `#0070F3` only for links, pink `#FA2E52` for
+primary actions. Navigation is now Home (Overview) · Projects · Deploys ·
+Logs · More (Analytics, Usage, Alerts, Settings, Connect), with a floating
+pill tab bar. All v3 features are kept — nothing was dropped.
 It is **not** a clone of Vercat, Vamp Control, or any other app, and it contains
 no code, assets, or branding from those apps. The visual language (dark glass,
 faint grid, serif title, mono labels, pink pill button, floating glass tab bar)

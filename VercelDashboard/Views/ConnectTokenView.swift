@@ -1,5 +1,9 @@
 import SwiftUI
 
+// Concept A · Connect Token.
+// Serif hero, Keychain promise, a black secure-field card, the steps to
+// create a token, a terminal card, and Demo Mode as the quiet alternative.
+
 struct ConnectTokenView: View {
     @EnvironmentObject var state: AppState
     @Environment(\.dismiss) var dismiss
@@ -7,15 +11,16 @@ struct ConnectTokenView: View {
 
     var body: some View {
         ZStack {
-            Glass.background.ignoresSafeArea()
-            GridBackground()
+            ObsidianBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text("Connect\nVercel").font(.serifTitle(36)).foregroundStyle(.white)
-                    MonoStatusLabel(text: "Token stays in Keychain · Sent only to api.vercel.com", dot: Glass.green)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Connect\nVercel").font(.serifTitle(36)).foregroundStyle(.white)
+                        MonoStatusLabel(text: "Token stays in Keychain · Sent only to api.vercel.com", dot: Glass.green)
+                    }
                     GlassCard {
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("Personal Access Token").font(.monoLabel()).foregroundStyle(Glass.muted)
+                            Text("PERSONAL ACCESS TOKEN").font(.monoLabel(10)).tracking(2).foregroundStyle(Glass.muted)
                             SecureField("Paste token here", text: $vm.tokenInput)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
@@ -38,6 +43,16 @@ struct ConnectTokenView: View {
                                 }
                             }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    GlassCard {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("HOW IT WORKS").font(.monoLabel(10)).tracking(2).foregroundStyle(Glass.muted)
+                            howRow(number: "1", text: "Create a token on vercel.com")
+                            howRow(number: "2", text: "Paste it here — it is validated, then saved to the Keychain")
+                            howRow(number: "3", text: "Your projects, deployments and logs load live")
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     TerminalCard(lines: [
                         ("# your token never leaves this phone", Glass.green),
@@ -50,6 +65,18 @@ struct ConnectTokenView: View {
                 }
                 .padding(20)
             }
+        }
+    }
+
+    private func howRow(number: String, text: String) -> some View {
+        HStack(spacing: 12) {
+            Text(number)
+                .font(.monoLabel())
+                .foregroundStyle(.white)
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(Glass.pink))
+            Text(text).font(.system(size: 14)).foregroundStyle(.white)
+            Spacer()
         }
     }
 }
