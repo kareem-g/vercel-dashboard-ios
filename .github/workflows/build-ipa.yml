@@ -15,6 +15,12 @@ jobs:
   build-ipa:
     name: Build IPA
     runs-on: macos-latest
+    # secrets cannot be used in `if:` expressions (GitHub rejects the whole
+    # workflow with "Unrecognized named-value: 'secrets'"), so hoist them to
+    # job-level env here and gate steps on env instead.
+    env:
+      HAS_CERT: ${{ secrets.APPLE_CERTIFICATE_P12 != '' }}
+      HAS_PROFILE: ${{ secrets.PROVISIONING_PROFILE != '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,7 +31,7 @@ jobs:
           xcodebuild -version
 
       - name: Install signing certificate (if provided)
-        if: ${{ secrets.APPLE_CERTIFICATE_P12 != '' }}
+        if: ${{ env.HAS_CERT == 'true' }}
         env:
           CERT_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
           CERT_PASSWORD: ${{ secrets.CERTIFICATE_PASSWORD }}
@@ -39,7 +45,7 @@ jobs:
           security list-keychains -d user -s build.keychain login.keychain
 
       - name: Install provisioning profile (if provided)
-        if: ${{ secrets.PROVISIONING_PROFILE != '' }}
+        if: ${{ env.HAS_PROFILE == 'true' }}
         run: |
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
           echo "${{ secrets.PROVISIONING_PROFILE }}" | base64 --decode > ~/Library/MobileDevice/Provisioning\ Profiles/profile.mobileprovision
@@ -79,7 +85,7 @@ jobs:
           cat ExportOptions.plist
 
       - name: Archive (signed, if secrets present)
-        if: ${{ secrets.APPLE_CERTIFICATE_P12 != '' && secrets.PROVISIONING_PROFILE != '' }}
+        if: ${{ env.HAS_CERT == 'true' && env.HAS_PROFILE == 'true' }}
         run: |
           BUNDLE="${BUNDLE_ID:-dev.example.vercel-dashboard}"
           xcodebuild archive \
@@ -93,7 +99,7 @@ jobs:
             CODE_SIGN_STYLE=Manual
 
       - name: Export IPA (signed)
-        if: ${{ secrets.APPLE_CERTIFICATE_P12 != '' && secrets.PROVISIONING_PROFILE != '' }}
+        if: ${{ env.HAS_CERT == 'true' && env.HAS_PROFILE == 'true' }}
         run: |
           xcodebuild -exportArchive \
             -archivePath build/VercelDashboard.xcarchive \
@@ -101,7 +107,7 @@ jobs:
             -exportOptionsPlist ExportOptions.plist
 
       - name: Build unsigned IPA fallback (no signing secrets)
-        if: ${{ secrets.APPLE_CERTIFICATE_P12 == '' || secrets.PROVISIONING_PROFILE == '' }}
+        if: ${{ env.HAS_CERT != 'true' || env.HAS_PROFILE != 'true' }}
         run: |
           echo "No signing secrets found — building an UNSIGNED .app and packaging it as an unsigned IPA."
           echo "An unsigned IPA cannot be installed on a locked iPhone directly; sign it with AltStore / Sideloadly, or add the secrets above for a signed build."
