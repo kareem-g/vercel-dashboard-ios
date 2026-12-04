@@ -67,8 +67,7 @@ struct AlertsView: View {
                 if !alert.isRead { Circle().fill(Bento.amber).frame(width: 9, height: 9) }
             }
             .padding(16)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(alert.isRead ? Bento.surface : Bento.surface2))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Bento.border, lineWidth: 1))
+            .glassSurface(tint: alert.isRead ? Bento.surface.opacity(0.5) : Bento.surface2.opacity(0.65))
         }
         .buttonStyle(.plain)
     }

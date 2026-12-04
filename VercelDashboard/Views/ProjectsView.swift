@@ -77,8 +77,7 @@ struct ProjectsView: View {
                         }
                         .foregroundStyle(selected ? Bento.background : Bento.muted)
                         .padding(.horizontal, 16).padding(.vertical, 9)
-                        .background(Capsule().fill(selected ? Bento.amber : Bento.surface2))
-                        .overlay(Capsule().stroke(selected ? Color.clear : Bento.border, lineWidth: 1))
+                        .glassCapsule(selected: selected)
                     }
                     .buttonStyle(.plain)
                 }

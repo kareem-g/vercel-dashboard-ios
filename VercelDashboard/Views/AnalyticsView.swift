@@ -102,8 +102,7 @@ struct AnalyticsView: View {
                     .frame(height: 5)
                 }
                 .padding(12)
-                .background(RoundedRectangle(cornerRadius: 14).fill(Bento.surface))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Bento.border, lineWidth: 1))
+                .glassSurface(cornerRadius: 14)
             }
         }
     }

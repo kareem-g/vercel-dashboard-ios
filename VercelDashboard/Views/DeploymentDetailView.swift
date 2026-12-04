@@ -66,8 +66,7 @@ struct DeploymentDetailView: View {
                                 }
                                 .foregroundStyle(action.isDestructive ? Bento.red : Bento.text)
                                 .frame(maxWidth: .infinity).padding(.vertical, 14)
-                                .background(RoundedRectangle(cornerRadius: 16).fill(action.isDestructive ? Bento.redSoft : Bento.surface2))
-                                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Bento.border, lineWidth: 1))
+                                .glassSurface(cornerRadius: 16, tint: action.isDestructive ? Bento.redSoft : Bento.surface2.opacity(0.6))
                             }
                             .buttonStyle(.plain)
                         }

@@ -64,8 +64,7 @@ struct DeploymentsView: View {
             }
             .foregroundStyle(selected ? Bento.background : Bento.muted)
             .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(Capsule().fill(selected ? Bento.amber : Bento.surface2))
-            .overlay(Capsule().stroke(selected ? Color.clear : Bento.border, lineWidth: 1))
+            .glassCapsule(selected: selected)
         }
         .buttonStyle(.plain)
     }
@@ -99,8 +98,7 @@ struct DeploymentTile: View {
                 }
                 .padding(16)
             }
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Bento.surface))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Bento.border, lineWidth: 1))
+            .glassSurface()
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(.plain)

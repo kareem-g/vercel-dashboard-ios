@@ -2,7 +2,25 @@
 
 An original, native iOS dashboard for Vercel — built from scratch in SwiftUI.
 
-## v5 — Bento Ops redesign (approved Concept C)
+## v6 — Glass Bento (same Bento Ops layout, glass design language)
+
+v6 keeps the v5 Bento Ops layout exactly — same tile grids, same page
+structure, same warm graphite `#121110` / amber `#FFB224` / peach
+`#FF7A59` tokens on all 13 pages — and changes only the design language
+to glass SwiftUI. Every tile is now frosted glass (`ultraThinMaterial`
+with a warm tint behind it, a hairline white border and a faint top
+sheen); hero tiles are frosted amber glass. Navigation is a floating
+glass pill tab bar (`thinMaterial`, warm tint, hairline border, soft
+shadow, spring animation, amber active indicator) instead of the solid
+bottom bar. Chips, search fields, log terminals and text fields are
+frosted glass too, and sheets/modals render as glass over the page
+behind them (translucent background + warm veil). No pink, no Obsidian
+Glass black/pink look — the glass is warm/amber-tinted throughout.
+All v5 features are kept — nothing was dropped.
+It is **not** a clone of Vercat, Vamp Control, or any other app, and it contains
+no code, assets, or branding from those apps.
+
+## v5 — Bento Ops redesign (approved Concept C, superseded by v6)
 
 The whole UI was rebuilt from scratch in the Bento Ops style, approved from
 the relayout board: warm graphite `#121110` canvas, surface `#1E1C1A`,
@@ -156,9 +174,12 @@ Download the IPA from the run's Artifacts.
   `/v9/projects/{id}/domains`, `/v9/projects/{id}/env`, `/v1/usage`.
   Cron listing and Web Analytics use the endpoints available on your plan
   and fall back to labelled Demo data when the API does not return them.
-- Design: Bento Ops — warm graphite tiles, amber `#FFB224` accent, rounded
-  bold type, sentence case, monospace only for hashes / URLs / schedules.
-  On iOS 26 the materials automatically pick up the system glass look.
+- Design: Bento Ops layout with a glass SwiftUI language — frosted glass
+  tiles (`ultraThinMaterial` / `thinMaterial`, warm tints, hairline white
+  borders, top sheen), a floating glass pill tab bar, amber `#FFB224`
+  accent, rounded bold type, sentence case, monospace only for hashes /
+  URLs / schedules. On iOS 26 the materials automatically pick up the
+  system glass look.
 - File layout: `Models/`, `Services/` (API, Keychain, Demo data, AppState),
   `ViewModels/`, `Views/`, `Design/` (theme + glass components).
 

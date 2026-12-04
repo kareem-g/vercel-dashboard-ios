@@ -26,6 +26,7 @@ struct SettingsView: View {
                                     .foregroundStyle(Bento.amber)
                                     .frame(width: 40, height: 40)
                                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Bento.amberSoft))
+                                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.white.opacity(0.12), lineWidth: 1))
                                 Text(state.isDemoMode ? "Demo mode" : "Connected")
                                     .font(.system(size: 17, weight: .semibold, design: .rounded)).foregroundStyle(Bento.text)
                                 Spacer()
@@ -51,6 +52,7 @@ struct SettingsView: View {
                                 .foregroundStyle(Bento.peach)
                                 .frame(width: 40, height: 40)
                                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Bento.peachSoft))
+                                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.white.opacity(0.12), lineWidth: 1))
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(state.selectedTeam?.displayName ?? "No team selected")
                                     .font(.system(size: 16, weight: .semibold, design: .rounded)).foregroundStyle(Bento.text)
@@ -69,6 +71,7 @@ struct SettingsView: View {
                                         .foregroundStyle(Bento.amber)
                                         .frame(width: 40, height: 40)
                                         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Bento.amberSoft))
+                                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.white.opacity(0.12), lineWidth: 1))
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text("Face ID lock").font(.system(size: 16, weight: .semibold, design: .rounded)).foregroundStyle(Bento.text)
                                         Text("Ask for Face ID when the app opens next time.")

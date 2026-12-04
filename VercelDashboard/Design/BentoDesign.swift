@@ -1,17 +1,19 @@
 import SwiftUI
 
-// MARK: - Concept C · Bento Ops (v5)
-// Approved relayout board: "Bento Ops — Modular tiles · Warm graphite ·
-// Visual overview". Exact tokens from the board, copied verbatim:
+// MARK: - Concept C · Bento Ops, v6 glass design language
+// Layout is EXACTLY v5 (approved relayout board: "Bento Ops — Modular
+// tiles · Warm graphite · Visual overview"). The design language on top
+// of it is now glass SwiftUI: frosted materials, warm tints, hairline
+// light borders, top sheen, soft shadows — a floating glass pill tab
+// bar instead of the solid bottom bar. Same tokens, same type, same
+// tile sizes / grids / page structure as v5. No pink, no Obsidian
+// Glass black/pink look.
 //   Background #121110 · Surface #1E1C1A · Surface 2 #2A2724
 //   Border #35312D · Text #FFF8EE · Muted #B8AEA0
 //   Accent — Amber #FFB224 · Accent 2 — Peach #FF7A59
 //   Success #6EE7A0 · Warning #FFB224 (same as accent)
 // Type: Manrope Bold, rounded feel, sentence case everywhere (no all-caps
 // kickers inside the app). Amber = attention, Peach = secondary action.
-// Layout: modular bento tile grid — 1 large + 2 medium + 3 small tiles on
-// Home, the same tile language on every page. Warm graphite, not pure
-// black. No pink, no Obsidian Glass, no floating pill tab bar.
 // Original design — no code, assets, or branding from any other app.
 
 enum Bento {
@@ -33,6 +35,24 @@ enum Bento {
     static let redSoft = Color(red: 1.0, green: 0.420, blue: 0.369).opacity(0.14)
     static let link = Color(red: 1.0, green: 0.698, blue: 0.141) // amber links in C
     static let tileDark = Color(red: 0.094, green: 0.082, blue: 0.075) // #171512 log tile
+
+    // Glass tokens — warm/amber-tinted frost, never pink, never blue.
+    /// Hairline light border drawn over every glass surface.
+    static let glassBorder = Color.white.opacity(0.16)
+    static let glassBorderStrong = Color.white.opacity(0.28)
+    /// Warm tint laid behind the frosted material, so glass reads warm.
+    static let glassTint = Color(red: 0.118, green: 0.110, blue: 0.102).opacity(0.5)
+    static let glassTintStrong = Color(red: 0.165, green: 0.153, blue: 0.141).opacity(0.6)
+    /// Top sheen every glass surface carries (drawn over the surface,
+    /// under nothing — it is 7% white at most, so text stays readable).
+    static let glassSheen = LinearGradient(
+        colors: [Color.white.opacity(0.07), Color.white.opacity(0.0)],
+        startPoint: .top, endPoint: .center
+    )
+    static let glassSheenStrong = LinearGradient(
+        colors: [Color.white.opacity(0.22), Color.white.opacity(0.0)],
+        startPoint: .topLeading, endPoint: .center
+    )
 }
 
 extension Font {
@@ -75,29 +95,157 @@ func timeAgo(_ date: Date?) -> String {
     return formatter.localizedString(for: date, relativeTo: Date())
 }
 
+// MARK: - Glass modifiers
+
+extension View {
+    /// A frosted glass surface: SwiftUI material clipped to the shape,
+    /// a warm tint behind it (so the frost reads warm graphite, not
+    /// grey), a hairline light border and a faint top sheen.
+    /// Modifier order matters: the material is the first background
+    /// (directly behind the content), the tint sits behind the material.
+    func glassSurface(
+        cornerRadius: CGFloat = 20,
+        tint: Color = Bento.glassTint,
+        material: Material = .ultraThinMaterial
+    ) -> some View {
+        self
+            .background(material, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .background(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(tint))
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .stroke(Bento.glassBorder, lineWidth: 1)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(Bento.glassSheen)
+            )
+    }
+
+    /// A frosted glass capsule (chips, pill buttons). Selected = frosted
+    /// amber glass with a brighter hairline; unselected = warm glass.
+    @ViewBuilder
+    func glassCapsule(selected: Bool) -> some View {
+        if selected {
+            self
+                .background(.thinMaterial, in: Capsule())
+                .background(Capsule().fill(Bento.amber))
+                .overlay(Capsule().stroke(Color.white.opacity(0.30), lineWidth: 1))
+                .overlay(Capsule().fill(Bento.glassSheen))
+        } else {
+            self
+                .background(.ultraThinMaterial, in: Capsule())
+                .background(Capsule().fill(Bento.surface.opacity(0.5)))
+                .overlay(Capsule().stroke(Bento.glassBorder, lineWidth: 1))
+        }
+    }
+
+    /// A frosted glass circle (header icon buttons).
+    func glassCircle() -> some View {
+        self
+            .background(.ultraThinMaterial, in: Circle())
+            .background(Circle().fill(Bento.surface.opacity(0.5)))
+            .overlay(Circle().stroke(Bento.glassBorder, lineWidth: 1))
+    }
+}
+
 // MARK: - Background
 
-/// Warm graphite canvas with a faint warm (amber) glow at the top.
-/// No grid, no slate blue — Bento Ops is softer than Obsidian Glass.
+/// Warm graphite canvas with a faint warm (amber) glow at the top and a
+/// soft peach glow at the bottom. In a sheet (isPresented) the canvas
+/// turns translucent instead: frosted material + a warm veil, so sheets
+/// and modals read as glass over the page behind them while text stays
+/// readable.
 struct BentoBackground: View {
+    @Environment(\.isPresented) private var isPresented
+
     var body: some View {
-        ZStack {
-            Bento.background.ignoresSafeArea()
-            RadialGradient(
-                colors: [Bento.amber.opacity(0.10), Color.clear],
-                center: .top,
-                startRadius: 40,
-                endRadius: 520
-            )
+        if isPresented {
+            ZStack {
+                Color.clear
+                Bento.background.opacity(0.62)
+                RadialGradient(
+                    colors: [Bento.amber.opacity(0.12), Color.clear],
+                    center: .top,
+                    startRadius: 40,
+                    endRadius: 520
+                )
+            }
             .ignoresSafeArea()
+            .background(.ultraThinMaterial)
+        } else {
+            ZStack {
+                Bento.background.ignoresSafeArea()
+                RadialGradient(
+                    colors: [Bento.amber.opacity(0.10), Color.clear],
+                    center: .top,
+                    startRadius: 40,
+                    endRadius: 520
+                )
+                .ignoresSafeArea()
+                RadialGradient(
+                    colors: [Bento.peach.opacity(0.05), Color.clear],
+                    center: .bottomTrailing,
+                    startRadius: 40,
+                    endRadius: 480
+                )
+                .ignoresSafeArea()
+            }
         }
+    }
+}
+
+// MARK: - Floating glass pill tab bar
+
+/// The v6 navigation: a floating glass pill (thinMaterial, warm tint,
+/// hairline border, soft shadow) with a spring tab switch and an amber
+/// active indicator — amber pill behind the active tab, amber dot under
+/// its label. Same five tabs and order as v5 (Home · Projects · Deploys ·
+/// Logs · More); only the bar itself changed, not the layout behind it.
+struct GlassTabBar: View {
+    @Binding var tab: Tab
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Tab.allCases, id: \.self) { item in
+                Button {
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) { tab = item }
+                } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: item.icon)
+                            .font(.system(size: 20, weight: .semibold))
+                        Text(item.title)
+                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        Capsule()
+                            .fill(tab == item ? Bento.amber : Color.clear)
+                            .frame(width: 18, height: 3)
+                    }
+                    .foregroundStyle(tab == item ? Bento.text : Bento.faint)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 2)
+                    .background(Capsule().fill(tab == item ? Bento.amberSoft : Color.clear))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(.thinMaterial, in: Capsule())
+        .background(Capsule().fill(Bento.surface.opacity(0.55)))
+        .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
+        .overlay(Capsule().fill(Bento.glassSheen))
+        .shadow(color: .black.opacity(0.45), radius: 24, y: 10)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 12)
     }
 }
 
 // MARK: - Tiles
 
-/// The base Bento tile: warm surface, warm border, 20pt radius.
-/// Tile sizes are set by the caller (grid span / frame), never by the tile.
+/// The base Bento tile — now frosted glass. Same sizes and grid
+/// arrangement as v5 (sizes are set by the caller, never by the tile).
+/// Highlighted tiles keep their amber hero fill, frosted over with
+/// thinMaterial + a bright top sheen, so they read as amber glass.
 struct BentoTile<Content: View>: View {
     var highlighted: Bool = false
     let content: Content
@@ -106,17 +254,20 @@ struct BentoTile<Content: View>: View {
         self.content = content()
     }
     var body: some View {
-        content
-            .padding(16)
-            .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(highlighted ? Bento.amber : Bento.surface)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(highlighted ? Color.clear : Bento.border, lineWidth: 1)
-            )
-            .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+        if highlighted {
+            content
+                .padding(16)
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Bento.amber))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.30), lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Bento.glassSheenStrong))
+                .shadow(color: Bento.amber.opacity(0.35), radius: 16, y: 6)
+        } else {
+            content
+                .padding(16)
+                .glassSurface()
+                .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+        }
     }
 }
 
@@ -146,7 +297,8 @@ struct StatusLabel: View {
     }
 }
 
-/// Bento status pill: sentence-case label, tinted background.
+/// Bento status pill in glass style: sentence-case label, tinted
+/// background with a hairline border in the same tint.
 /// Ready = success green, building = amber, error = warm red, rest = grey.
 struct StatusPill: View {
     let state: DeploymentState
@@ -160,6 +312,7 @@ struct StatusPill: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .background(Capsule().fill(pillBackground))
+        .overlay(Capsule().stroke(pillText.opacity(0.35), lineWidth: 1))
     }
 
     private var pillDot: Color {
@@ -242,7 +395,8 @@ struct ExpiryRing: View {
 
 // MARK: - Buttons
 
-/// Primary action: amber fill, dark warm text (board: amber = attention).
+/// Primary action: amber fill, dark warm text (board: amber = attention),
+/// now with a bright hairline and a top sheen so it reads as amber glass.
 struct AmberPillButton: View {
     let title: String
     var systemImage: String = "arrow.right"
@@ -257,13 +411,14 @@ struct AmberPillButton: View {
             .padding(.horizontal, 24)
             .padding(.vertical, 14)
             .background(Capsule().fill(Bento.amber))
+            .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1))
             .shadow(color: Bento.amber.opacity(0.35), radius: 16, y: 6)
         }
         .buttonStyle(.plain)
     }
 }
 
-/// Secondary action: warm surface tile button.
+/// Secondary action: frosted glass capsule button.
 struct BentoPillButton: View {
     let title: String
     var action: () -> Void
@@ -274,14 +429,14 @@ struct BentoPillButton: View {
                 .foregroundStyle(Bento.text)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 11)
-                .background(Capsule().fill(Bento.surface2))
-                .overlay(Capsule().stroke(Bento.border, lineWidth: 1))
+                .glassCapsule(selected: false)
         }
         .buttonStyle(.plain)
     }
 }
 
-/// Peach secondary-action button (board: peach = secondary action).
+/// Peach secondary-action button (board: peach = secondary action),
+/// with a bright hairline and top sheen.
 struct PeachPillButton: View {
     let title: String
     var action: () -> Void
@@ -293,12 +448,13 @@ struct PeachPillButton: View {
                 .padding(.horizontal, 20)
                 .padding(.vertical, 11)
                 .background(Capsule().fill(Bento.peach))
+                .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1))
         }
         .buttonStyle(.plain)
     }
 }
 
-/// The log terminal, framed as one big Bento tile.
+/// The log terminal, framed as one big frosted glass tile.
 struct LogTile: View {
     let lines: [(String, Color)]
     var body: some View {
@@ -310,8 +466,7 @@ struct LogTile: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Bento.tileDark))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Bento.border, lineWidth: 1))
+        .glassSurface(tint: Bento.tileDark.opacity(0.65), material: .thinMaterial)
     }
 }
 
@@ -360,6 +515,7 @@ func sparklinePoints(seed: String, count: Int = 14, base: Double = 100) -> [Doub
 
 // MARK: - Inputs
 
+/// Frosted glass search field.
 struct SearchField: View {
     @Binding var text: String
     let placeholder: String
@@ -373,16 +529,6 @@ struct SearchField: View {
                 .autocorrectionDisabled()
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Bento.surface2))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Bento.border, lineWidth: 1))
-    }
-}
-
-extension View {
-    /// The Concept C bottom bar: solid warm-graphite bar with a top border
-    /// and an amber active indicator — not a floating pill.
-    func bentoBottomBarStyle() -> some View {
-        self.background(Bento.surface)
-            .overlay(Rectangle().fill(Bento.border).frame(height: 1), alignment: .top)
+        .glassSurface(cornerRadius: 16, tint: Bento.surface2.opacity(0.55))
     }
 }

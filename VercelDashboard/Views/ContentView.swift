@@ -1,9 +1,11 @@
 import SwiftUI
 
-// Concept C · Bento Ops navigation — a solid warm-graphite bottom bar
-// (board: "Bottom bar · Tile grid"), not a floating pill. Tabs: Home ·
-// Projects · Deploys · Logs · More. "More" holds Analytics, Usage, Alerts,
-// Settings and Connect as a tile launcher grid.
+// Concept C · Bento Ops navigation, v6 glass language — same five tabs
+// and the same page layout as v5, but the navigation is now a floating
+// glass pill tab bar (GlassTabBar in Design/BentoDesign.swift) instead
+// of the solid warm-graphite bottom bar. Tabs: Home · Projects · Deploys
+// · Logs · More. "More" holds Analytics, Usage, Alerts, Settings and
+// Connect as a tile launcher grid.
 
 enum Tab: String, CaseIterable {
     case overview, projects, deployments, logs, more
@@ -46,7 +48,13 @@ struct ContentView: View {
                 case .more: MoreView()
                 }
                 Spacer(minLength: 0)
-                bottomBar
+            }
+            // Bottom clearance so page content never hides under the
+            // floating glass pill tab bar.
+            .padding(.bottom, 104)
+            VStack {
+                Spacer()
+                GlassTabBar(tab: $tab)
             }
         }
         .sheet(isPresented: $showConnect) { ConnectTokenView() }
@@ -74,8 +82,7 @@ struct ContentView: View {
                             .font(.system(size: 17, weight: .bold))
                             .foregroundStyle(Bento.text)
                             .frame(width: 46, height: 46)
-                            .background(Circle().fill(Bento.surface2))
-                            .overlay(Circle().stroke(Bento.border, lineWidth: 1))
+                            .glassCircle()
                     }
                     Button { showConnect = true } label: {
                         Image(systemName: "plus")
@@ -83,6 +90,7 @@ struct ContentView: View {
                             .foregroundStyle(Bento.background)
                             .frame(width: 46, height: 46)
                             .background(Circle().fill(Bento.amber))
+                            .overlay(Circle().stroke(Color.white.opacity(0.30), lineWidth: 1))
                             .shadow(color: Bento.amber.opacity(0.4), radius: 12, y: 4)
                     }
                 }
@@ -118,28 +126,4 @@ struct ContentView: View {
         }
     }
 
-    private var bottomBar: some View {
-        HStack(spacing: 0) {
-            ForEach(Tab.allCases, id: \.self) { item in
-                Button {
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { tab = item }
-                } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: item.icon)
-                            .font(.system(size: 20, weight: .semibold))
-                        Text(item.title)
-                            .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        Capsule()
-                            .fill(tab == item ? Bento.amber : Color.clear)
-                            .frame(width: 20, height: 3)
-                    }
-                    .foregroundStyle(tab == item ? Bento.text : Bento.faint)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 10)
-                    .padding(.bottom, 12)
-                }
-            }
-        }
-        .bentoBottomBarStyle()
-    }
 }

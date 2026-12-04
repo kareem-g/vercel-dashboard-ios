@@ -86,8 +86,7 @@ struct LogsView: View {
                         }
                     }
                     .padding(14)
-                    .background(RoundedRectangle(cornerRadius: 20).fill(Bento.tileDark))
-                    .overlay(RoundedRectangle(cornerRadius: 20).stroke(Bento.border, lineWidth: 1))
+                    .glassSurface(tint: Bento.tileDark.opacity(0.65), material: .thinMaterial)
                 }
                 HStack(spacing: 12) {
                     BentoPillButton(title: "Copy logs") {
@@ -115,8 +114,7 @@ struct LogsView: View {
                 .font(.monoLabel(11))
                 .foregroundStyle(selected ? Bento.background : Bento.muted)
                 .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(Capsule().fill(selected ? Bento.amber : Bento.surface2))
-                .overlay(Capsule().stroke(selected ? Color.clear : Bento.border, lineWidth: 1))
+                .glassCapsule(selected: selected)
         }
         .buttonStyle(.plain)
     }

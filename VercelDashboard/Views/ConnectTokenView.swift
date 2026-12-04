@@ -27,8 +27,7 @@ struct ConnectTokenView: View {
                                 .autocorrectionDisabled()
                                 .font(.monoBody())
                                 .padding(12)
-                                .background(Bento.tileDark)
-                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                                .glassSurface(cornerRadius: 12, tint: Bento.tileDark.opacity(0.6), material: .thinMaterial)
                             Text("Create one at vercel.com → Settings → Tokens. Give it read + write scopes for projects and deployments.")
                                 .font(.bentoBody(13)).foregroundStyle(Bento.muted)
                             if let message = vm.message {

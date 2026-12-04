@@ -49,8 +49,7 @@ struct ProjectDetailView: View {
                                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                                     .foregroundStyle(tab == index ? Bento.background : Bento.muted)
                                     .padding(.horizontal, 12).padding(.vertical, 8)
-                                    .background(Capsule().fill(tab == index ? Bento.amber : Bento.surface2))
-                                    .overlay(Capsule().stroke(tab == index ? Color.clear : Bento.border, lineWidth: 1))
+                                    .glassCapsule(selected: tab == index)
                             }
                             .buttonStyle(.plain)
                         }
@@ -187,12 +186,10 @@ struct ProjectDetailView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .padding(10)
-                        .background(Bento.tileDark)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .glassSurface(cornerRadius: 12, tint: Bento.tileDark.opacity(0.6), material: .thinMaterial)
                     SecureField("Value", text: $vm.newEnvValue).font(.monoBody())
                         .padding(10)
-                        .background(Bento.tileDark)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .glassSurface(cornerRadius: 12, tint: Bento.tileDark.opacity(0.6), material: .thinMaterial)
                     Picker("Target", selection: $vm.newEnvTarget) {
                         Text("production").tag("production")
                         Text("preview").tag("preview")

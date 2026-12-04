@@ -70,6 +70,7 @@ struct MoreView: View {
                             .foregroundStyle(color)
                             .frame(width: 44, height: 44)
                             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(color.opacity(0.14)))
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.white.opacity(0.10), lineWidth: 1))
                         Spacer()
                         if badge { Circle().fill(Bento.amber).frame(width: 9, height: 9) }
                     }
