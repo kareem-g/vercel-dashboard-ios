@@ -39,7 +39,7 @@ struct NotificationsView: View {
                         Text(permissionText).font(.appBody(14)).foregroundStyle(Midnight.secondary)
                     }
                     Spacer()
-                    Button("Allow") { Task { await requestPermission() } }
+                    Button("Allow") { Task { _ = await NotificationManager.requestAuthorization(); permissionStatus = await NotificationManager.authorizationStatus() } }
                         .font(.appBody(17)).foregroundStyle(Midnight.accent)
                         .frame(minHeight: 44)
                 }

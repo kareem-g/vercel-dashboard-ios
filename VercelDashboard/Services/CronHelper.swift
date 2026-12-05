@@ -15,8 +15,8 @@ enum CronHelper {
               let days = parseField(parts[2], range: 1...31),
               let months = parseField(parts[3], range: 1...12),
               let weekdays = parseField(parts[4], range: 0...7) else { return nil }
-        var weekdays = weekdays
-        if weekdays.contains(7) { weekdays.insert(0) } // 7 == Sunday
+        var weekdaySet = weekdays
+        if weekdaySet.contains(7) { weekdaySet.insert(0) } // 7 == Sunday
 
         let domRestricted = parts[2] != "*"
         let dowRestricted = parts[4] != "*"
@@ -29,7 +29,7 @@ enum CronHelper {
             guard let minute = c.minute, let hour = c.hour, let day = c.day,
                   let month = c.month, let weekday = c.weekday else { return nil }
             let domMatch = days.contains(day)
-            let dowMatch = weekdays.contains(weekday - 1)
+            let dowMatch = weekdaySet.contains(weekday - 1)
             let dayMatch: Bool
             if domRestricted && dowRestricted { dayMatch = domMatch || dowMatch }
             else if domRestricted { dayMatch = domMatch }
