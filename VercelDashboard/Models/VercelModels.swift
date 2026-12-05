@@ -60,11 +60,11 @@ enum DeploymentState: String, Codable, CaseIterable {
     }
     var colorHex: String {
         switch self {
-        case .ready: return "#34D399"
-        case .building, .queued, .initializing: return "#FBBF24"
-        case .error: return "#F87171"
-        case .canceled: return "#9CA3AF"
-        case .unknown: return "#9CA3AF"
+        case .ready: return "#30D158"
+        case .building, .queued, .initializing: return "#FF9F0A"
+        case .error: return "#FF453A"
+        case .canceled: return "#8E8E93"
+        case .unknown: return "#8E8E93"
         }
     }
 }
@@ -74,9 +74,9 @@ import SwiftUI
 extension DeploymentState {
     var color: Color {
         switch self {
-        case .ready: return Bento.success
-        case .building, .queued, .initializing: return Bento.amber
-        case .error: return Bento.red
+        case .ready: return Midnight.green
+        case .building, .queued, .initializing: return Midnight.orange
+        case .error: return Midnight.red
         case .canceled, .unknown: return Color.gray
         }
     }
@@ -208,6 +208,27 @@ struct AlertItem: Codable, Identifiable, Hashable {
     let kind: AlertKind
     var isRead: Bool = false
     enum AlertKind: String, Codable { case failed, shipped, promoted, domain, info }
+}
+
+/// One HTTP request hitting a deployment (request-logs tab).
+/// Demo sample rows are labelled DEMO in the UI; live request logs come
+/// from Vercel's Log Drains / Logs dashboard, which the public REST API
+/// used by this client does not return.
+struct RequestLog: Codable, Identifiable, Hashable {
+    let id: String
+    let method: String
+    let path: String
+    let status: Int
+    let durationMs: Int
+    let date: Date
+    var statusColorHex: String {
+        switch status {
+        case 200..<300: return "#30D158"
+        case 300..<400: return "#64D2FF"
+        case 400..<500: return "#FF9F0A"
+        default: return "#FF453A"
+        }
+    }
 }
 
 struct VercelUser: Codable, Hashable {

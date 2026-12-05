@@ -68,6 +68,24 @@ enum DemoData {
         VercelCronJob(id: "cron_2", path: "/api/cleanup", schedule: "0 3 * * *")
     ]
 
+    static let runtimeLogs: [VercelLogEvent] = [
+        VercelLogEvent(id: "r1", type: "stdout", text: "GET /api/cart 200 — 42ms · iad1", created: 1_764_800_010_000, level: "info"),
+        VercelLogEvent(id: "r2", type: "stdout", text: "GET /products 200 — 31ms · iad1", created: 1_764_800_011_000, level: "info"),
+        VercelLogEvent(id: "r3", type: "stderr", text: "Error: Stripe key missing in preview env", created: 1_764_800_012_000, level: "error"),
+        VercelLogEvent(id: "r4", type: "stdout", text: "POST /api/checkout 200 — 118ms · iad1", created: 1_764_800_013_000, level: "info"),
+        VercelLogEvent(id: "r5", type: "stdout", text: "GET /api/search?q=shoes 200 — 58ms · iad1", created: 1_764_800_014_000, level: "info"),
+        VercelLogEvent(id: "r6", type: "stdout", text: "warn: cold start 812ms — /api/revalidate", created: 1_764_800_015_000, level: "warning")
+    ]
+
+    static let requestLogs: [RequestLog] = [
+        RequestLog(id: "q1", method: "GET", path: "/products", status: 200, durationMs: 31, date: Date(timeIntervalSinceNow: -120)),
+        RequestLog(id: "q2", method: "GET", path: "/checkout", status: 200, durationMs: 96, date: Date(timeIntervalSinceNow: -240)),
+        RequestLog(id: "q3", method: "POST", path: "/api/checkout", status: 200, durationMs: 118, date: Date(timeIntervalSinceNow: -300)),
+        RequestLog(id: "q4", method: "GET", path: "/api/search?q=shoes", status: 200, durationMs: 58, date: Date(timeIntervalSinceNow: -420)),
+        RequestLog(id: "q5", method: "GET", path: "/old-pricing", status: 404, durationMs: 12, date: Date(timeIntervalSinceNow: -600)),
+        RequestLog(id: "q6", method: "POST", path: "/api/webhook", status: 500, durationMs: 204, date: Date(timeIntervalSinceNow: -900))
+    ]
+
     static let logLines: [VercelLogEvent] = [
         VercelLogEvent(id: "1", type: "stdout", text: "Running build in Washington, D.C., USA (East) – iad1", created: 1_764_800_000_000, level: "info"),
         VercelLogEvent(id: "2", type: "stdout", text: "Cloning github.com/acme/storefront (Branch: main, Commit: a1b2c3d)", created: 1_764_800_001_000, level: "info"),

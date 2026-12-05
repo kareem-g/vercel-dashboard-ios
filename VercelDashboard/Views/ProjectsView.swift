@@ -1,118 +1,113 @@
 import SwiftUI
 
-// Concept C · Bento Ops — Projects.
-// Board: "2-column tile grid, live pulse on active. Visual browsing, not
-// list scanning." Team switcher chips on top, search, pinned tiles first,
-// each tile with a live pulse dot, framework, production URL and pin toggle.
+// Concept B · Midnight — Projects.
+// Inset grouped list, team switcher as a segmented picker, search via
+// the standard .searchable modifier, pinned projects first. Rows are
+// ≥56pt with a 32pt icon tile, live dot and production URL. Pin via
+// swipe action (no nested button inside the row — that swallowed taps
+// in earlier versions).
 
 struct ProjectsView: View {
     @EnvironmentObject var state: AppState
     @StateObject private var vm = ProjectsViewModel()
-    @State private var selectedProject: VercelProject?
 
     private var projects: [VercelProject] { vm.filteredProjects(from: state) }
     private var pinned: [VercelProject] { projects.filter { $0.isPinned } }
     private var unpinned: [VercelProject] { projects.filter { !$0.isPinned } }
 
-    private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
-
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                SectionHeader(title: "Your projects", trailing: "\(projects.count) total")
-                teamSwitcher
-                SearchField(text: $vm.searchText, placeholder: "Search projects")
-                if !pinned.isEmpty {
-                    SectionHeader(title: "Pinned")
-                    LazyVGrid(columns: columns, spacing: 12) {
-                        ForEach(pinned) { project in projectTile(project) }
-                    }
-                }
-                if !unpinned.isEmpty {
-                    if !pinned.isEmpty { SectionHeader(title: "All projects") }
-                    LazyVGrid(columns: columns, spacing: 12) {
-                        ForEach(unpinned) { project in projectTile(project) }
-                    }
-                }
-                if projects.isEmpty {
-                    BentoTile {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("No projects match that search.").font(.system(size: 16, weight: .semibold, design: .rounded)).foregroundStyle(Bento.text)
-                            Text("Try a different name, or switch teams above.").font(.bentoBody(14)).foregroundStyle(Bento.muted)
+        List {
+            Section {
+                Picker("Team", selection: Binding(
+                    get: { state.selectedTeam?.id ?? "" },
+                    set: { id in
+                        if let team = state.teams.first(where: { $0.id == id }) {
+                            Task { await state.selectTeam(team) }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                )) {
+                    ForEach(state.teams, id: \.id) { team in
+                        Text(team.displayName).tag(team.id)
                     }
                 }
-                BentoTile(highlighted: true) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        TileLabel(text: "Live mode · Free", color: Bento.background.opacity(0.7))
-                        Text("Connect a token, see your real deploys").font(.bentoTitle(20)).foregroundStyle(Bento.background)
-                        Text("Demo mode shows sample projects. Paste a Vercel token to switch to your live account — it stays in the Keychain.")
-                            .font(.bentoBody(14)).foregroundStyle(Bento.background.opacity(0.8))
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                .pickerStyle(.segmented)
+                .listRowBackground(Midnight.card)
+            }
+
+            if !pinned.isEmpty {
+                Section("Pinned") {
+                    ForEach(pinned) { project in projectRow(project) }
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
-            .padding(.bottom, 20)
+            Section(pinned.isEmpty ? "Your projects" : "All projects") {
+                ForEach(unpinned) { project in projectRow(project) }
+            }
+            if projects.isEmpty {
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("No projects match that search.").font(.appBody(17)).foregroundStyle(Midnight.text)
+                        Text("Try a different name, or switch teams above.").font(.appBody(15)).foregroundStyle(Midnight.secondary)
+                    }
+                    .frame(minHeight: 56, alignment: .leading)
+                    .listRowBackground(Midnight.card)
+                }
+            }
+            if state.isDemoMode {
+                Section {
+                    VStack(alignment: .leading, spacing: 8) {
+                        CaptionLabel(text: "Live mode · Free")
+                        Text("Connect a token, see your real deploys")
+                            .font(.appTitle(20)).foregroundStyle(Midnight.text)
+                        Text("Demo mode shows sample projects. Paste a Vercel token to switch to your live account — it stays in the Keychain.")
+                            .font(.appBody(15)).foregroundStyle(Midnight.secondary)
+                        NavigationLink { ConnectTokenView() } label: {
+                            Text("Connect token").font(.appBody(17)).foregroundStyle(Midnight.accent)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .listRowBackground(Midnight.accentSoft)
+                }
+            }
         }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(Midnight.background)
+        .searchable(text: $vm.searchText, prompt: "Search projects")
         .refreshable { await vm.refresh(state: state) }
-        .sheet(item: $selectedProject) { project in ProjectDetailView(project: project) }
+        .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 104) }
         .task { if state.isDemoMode { state.loadDemo() } }
     }
 
-    private var teamSwitcher: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
-                ForEach(state.teams, id: \.id) { team in
-                    let selected = state.selectedTeam?.id == team.id
-                    Button {
-                        Task { await state.selectTeam(team) }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Circle().fill(selected ? Bento.background : Bento.faint).frame(width: 7, height: 7)
-                            Text(team.displayName)
-                                .font(.system(size: 14, weight: .semibold, design: .rounded))
+    private func projectRow(_ project: VercelProject) -> some View {
+        NavigationLink { ProjectDetailView(project: project) } label: {
+            HStack(spacing: 12) {
+                RowIcon(systemName: "folder", color: Midnight.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 8) {
+                        Text(project.name)
+                            .font(.appBody(17)).foregroundStyle(Midnight.text).lineLimit(1)
+                        if project.isPinned {
+                            Image(systemName: "pin.fill").font(.system(size: 11)).foregroundStyle(Midnight.accent)
                         }
-                        .foregroundStyle(selected ? Bento.background : Bento.muted)
-                        .padding(.horizontal, 16).padding(.vertical, 9)
-                        .glassCapsule(selected: selected)
                     }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-    }
-
-    private func projectTile(_ project: VercelProject) -> some View {
-        Button { selectedProject = project } label: {
-            BentoTile {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        LiveDot(color: projectState(for: project).color)
-                        Spacer()
-                        Button { state.togglePin(project) } label: {
-                            Image(systemName: project.isPinned ? "pin.fill" : "pin")
-                                .foregroundStyle(project.isPinned ? Bento.amber : Bento.faint)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    Text(project.name)
-                        .font(.system(size: 17, weight: .bold, design: .rounded))
-                        .foregroundStyle(Bento.text).lineLimit(1)
-                    Text(project.framework ?? "static")
-                        .font(.monoBody(12)).foregroundStyle(Bento.muted)
-                    Text(project.productionURL ?? "No domain")
-                        .font(.monoHash(11)).foregroundStyle(Bento.faint).lineLimit(1)
+                    Text("\(project.framework ?? "static") · \(project.productionURL ?? "No domain")")
+                        .font(.monoHash(12)).foregroundStyle(Midnight.secondary).lineLimit(1)
                     if let updated = project.updatedDate {
-                        Text("Updated \(timeAgo(updated))").font(.bentoBody(12)).foregroundStyle(Bento.faint)
+                        Text("Updated \(timeAgo(updated))").font(.appBody(13)).foregroundStyle(Midnight.tertiary)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                Spacer()
+                LiveDot(color: projectState(for: project).color)
             }
+            .frame(minHeight: 56)
         }
-        .buttonStyle(.plain)
+        .listRowBackground(Midnight.card)
+        .swipeActions(edge: .leading) {
+            Button { state.togglePin(project) } label: {
+                Label(project.isPinned ? "Unpin" : "Pin", systemImage: "pin")
+            }
+            .tint(Midnight.accent)
+        }
     }
 
     private func projectState(for project: VercelProject) -> DeploymentState {

@@ -1,9 +1,10 @@
 import SwiftUI
 
-// Concept C · Bento Ops — Usage & Spend.
-// Board: "Small tiles with big numbers. Numbers are the hero." Plan tile
-// with a credit progress bar, spend-by-product tiles with amber bars,
-// billing period, and an invoices note.
+// Concept B · Midnight — Usage & Spend.
+// Plan card with included-credit progress, spend-by-product rows with
+// System Blue bars, billing period, and an Invoices section (new in
+// v7): invoices are not returned by the public REST API, so the screen
+// links out to the real Vercel billing page instead of inventing rows.
 
 struct UsageView: View {
     @EnvironmentObject var state: AppState
@@ -12,74 +13,83 @@ struct UsageView: View {
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
     var body: some View {
-        ZStack {
-            BentoBackground()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Usage & spend").font(.bentoTitle(30)).foregroundStyle(Bento.text)
-                        StatusLabel(text: vm.usage?.plan ?? "—", dot: Bento.success)
-                    }
-                    if let usage = vm.usage {
-                        BentoTile(highlighted: true) {
-                            VStack(alignment: .leading, spacing: 12) {
-                                HStack(alignment: .firstTextBaseline) {
-                                    Text("$\(String(format: "%.2f", usage.usedDollars))")
-                                        .font(.bentoNumber(32)).foregroundStyle(Bento.background)
-                                    Spacer()
-                                    Text("of $\(String(format: "%.2f", usage.includedDollars)) included")
-                                        .font(.bentoBody(13)).foregroundStyle(Bento.background.opacity(0.75))
-                                }
-                                ProgressView(value: usage.usedPercent)
-                                    .tint(Bento.background)
-                                    .scaleEffect(y: 2)
-                                Text("\(Int(usage.usedPercent * 100))% of included credit used this cycle")
-                                    .font(.monoBody()).foregroundStyle(Bento.background.opacity(0.8))
-                                Text("\(usage.periodStart.formatted(date: .abbreviated, time: .omitted)) — \(usage.periodEnd.formatted(date: .abbreviated, time: .omitted))")
-                                    .font(.monoBody(11)).foregroundStyle(Bento.background.opacity(0.65))
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Usage & spend").font(.displayTitle(30)).foregroundStyle(Midnight.text)
+                    StatusLabel(text: vm.usage?.plan ?? "—", dot: Midnight.green)
+                }
+                if let usage = vm.usage {
+                    MidnightCard {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text("$\(String(format: "%.2f", usage.usedDollars))")
+                                    .font(.appNumber(32)).foregroundStyle(Midnight.text)
+                                Spacer()
+                                Text("of $\(String(format: "%.2f", usage.includedDollars)) included")
+                                    .font(.appBody(15)).foregroundStyle(Midnight.secondary)
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            ProgressView(value: usage.usedPercent)
+                                .tint(Midnight.accent)
+                                .scaleEffect(y: 2)
+                            Text("\(Int(usage.usedPercent * 100))% of included credit used this cycle")
+                                .font(.monoBody()).foregroundStyle(Midnight.secondary)
+                            Text("\(usage.periodStart.formatted(date: .abbreviated, time: .omitted)) — \(usage.periodEnd.formatted(date: .abbreviated, time: .omitted))")
+                                .font(.monoBody(11)).foregroundStyle(Midnight.tertiary)
                         }
+                    }
+                    VStack(alignment: .leading, spacing: 10) {
                         SectionHeader(title: "Spend by product")
                         LazyVGrid(columns: columns, spacing: 12) {
                             ForEach(usage.spendByProduct) { item in
-                                BentoTile {
+                                MidnightCard {
                                     VStack(alignment: .leading, spacing: 6) {
-                                        TileLabel(text: item.product)
+                                        CaptionLabel(text: item.product)
                                         Text("$\(String(format: "%.2f", item.dollars))")
-                                            .font(.bentoNumber(22)).foregroundStyle(Bento.text)
+                                            .font(.appNumber(22)).foregroundStyle(Midnight.text)
                                         GeometryReader { geo in
-                                            Capsule().fill(Bento.amber.opacity(0.85))
+                                            Capsule().fill(Midnight.accent)
                                                 .frame(width: max(geo.size.width * CGFloat(item.cents) / CGFloat(maxSpend(usage)), 12), height: 5)
                                         }
                                         .frame(height: 5)
                                     }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                             }
                         }
-                        BentoTile {
+                    }
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionHeader(title: "Invoices")
+                        MidnightCard {
                             VStack(alignment: .leading, spacing: 8) {
-                                TileLabel(text: "Invoices")
-                                Text("Invoices are listed in the Vercel dashboard and emailed to the team billing contact. In live mode this screen links out to the billing page for the selected team.")
-                                    .font(.bentoBody(14)).foregroundStyle(Bento.muted)
+                                Text("Invoices live on vercel.com").font(.appTitle(17)).foregroundStyle(Midnight.text)
+                                Text("The public REST API does not list invoices. They are emailed to the team billing contact and shown on the billing page.")
+                                    .font(.appBody(15)).foregroundStyle(Midnight.secondary)
+                                if let url = URL(string: "https://vercel.com/account/billing") {
+                                    Link("Open billing on vercel.com", destination: url)
+                                        .font(.appBody(17)).foregroundStyle(Midnight.accent)
+                                        .frame(minHeight: 44)
+                                }
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                    } else {
-                        ProgressView().tint(Bento.amber)
                     }
-                    if let error = vm.errorMessage {
-                        Text(error).font(.bentoBody(13)).foregroundStyle(Bento.amber)
-                    }
-                    if state.isDemoMode {
-                        Text("Demo — sample usage figures, not your real Vercel bill.")
-                            .font(.monoLabel(11)).foregroundStyle(Bento.amber)
-                    }
+                } else {
+                    ProgressView().tint(Midnight.accent)
                 }
-                .padding(20)
+                if let error = vm.errorMessage {
+                    Text(error).font(.appBody(15)).foregroundStyle(Midnight.orange)
+                }
+                if state.isDemoMode {
+                    Text("Demo — sample usage figures, not your real Vercel bill.")
+                        .font(.monoLabel(11)).foregroundStyle(Midnight.orange)
+                }
             }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 32)
         }
+        .background(Midnight.background)
+        .navigationTitle("Usage")
+        .navigationBarTitleDisplayMode(.large)
         .refreshable { await vm.load(state: state) }
         .task { await vm.load(state: state) }
     }

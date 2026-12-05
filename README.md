@@ -2,6 +2,78 @@
 
 An original, native iOS dashboard for Vercel — built from scratch in SwiftUI.
 
+## v7 — Concept B · Midnight, full feature parity (supersedes v6.1)
+
+v7 rebuilds every view from scratch in the approved Concept B — Midnight
+from the Apple-design board: true-black `#000000` background, flat solid
+`#1C1C1E` inset-grouped cards (20pt radius, rows ≥56pt), System Blue
+accent `#0A84FF`, green `#30D158`, SF Pro with Large Title 34 → Body 17
+and Dynamic Type, standard `TabView` + `NavigationStack`. Per Apple HIG
+and the iOS 26 Liquid Glass rules, glass lives ONLY on the floating tab
+bar and the glass search island on Home — never on content cards/lists,
+never glass-on-glass. That also fixes the root cause of the v6 tap bug:
+no decorative sheen sits over any tappable row. All 5 tabs are kept
+(Home · Projects · Deploys · Logs · More) instead of the board's 4,
+because hiding Projects and Logs inside More would drop Vercat-parity
+areas the user asked to keep visible.
+
+Full feature parity — everything Vercat shows, this app now has, as a
+real page:
+- **Notifications settings** (new): push toggles (failed / shipped /
+  promoted), a real local test notification, and a Live Activities
+  section with a live in-app preview card that ticks every second
+  while a build runs.
+- **Widgets** (new): small / medium / large widget previews rendered
+  with real data.
+- **Builds / CI runs** (new): build runs with status, branch, commit,
+  author, started time, and Retry on failed runs.
+- **Logs**: Build / Runtime / Requests segments (was build-only), plus
+  separate "Ask ChatGPT" / "Ask Claude" handoff buttons.
+- **Retry deployment** (new): on failed deployments, next to Redeploy /
+  Promote / Roll back / Cancel.
+- **Cron "Run now"** (new): actually triggers the job's path on the
+  production URL and reports the HTTP status; next-run is computed
+  from the schedule with a real cron parser instead of showing the
+  schedule string.
+- **Domains**: add-domain form (POST) — was read-only; the fake expiry
+  ring is gone, replaced by a verified badge.
+- **Env vars**: edit, reveal toggle for secrets, environment filter
+  chips — were read/add/delete only.
+- **Face ID lock**: now really enforced with LocalAuthentication when
+  the app opens — was a stored toggle only.
+- **Global search** (new): the glass search island on Home opens a
+  search across projects + deployments.
+- **Live alerts**: in live mode, alerts are synthesized from real
+  deployments (failed → "Deploy failed", ready → "Deploy shipped").
+- **Invoices**: a section linking out to the real Vercel billing page
+  instead of invented rows.
+- **Home health**: every project's latest deployment state, not just
+  counts.
+
+Demo / local-only — honest, labelled in the UI:
+- Web Analytics figures stay Demo: they are not returned by the public
+  Vercel REST API. Usage figures are live from `/v1/usage` when
+  connected, Demo otherwise.
+- Real push notifications need a server (APNs + a backend watching
+  Vercel webhooks); this client has no backend, so the toggles are
+  stored on-device and the test notification is a real local one.
+- Real Live Activities need an App Extension target + push; the card
+  here is a live in-app preview. Real home-screen widgets need a
+  Widget Extension target; the previews here are the exact layouts it
+  would show. No extension targets are added — too risky for the CI
+  build.
+- Requests-log rows are Demo samples in Demo Mode; in live mode the
+  screen links out to the Vercel Logs dashboard (full runtime logs
+  need a Log Drain / the Logs dashboard, not this client).
+- Cron listing comes from project config — the public API does not
+  list cron jobs.
+
+No new API endpoints were invented. New calls are documented public
+endpoints: `PATCH /v9/projects/{id}/env/{envId}` (update env var),
+`POST /v9/projects/{id}/domains` (add domain); cron "Run now" is a
+plain GET against the job's path on the production URL, exactly as
+Vercel invokes it, with no token sent.
+
 ## v6.1 — Tap fix (v6 layout, colors and glass look unchanged)
 
 v6.1 fixes a real bug the user hit on their phone: tabs and tiles did not

@@ -183,6 +183,35 @@ actor VercelAPI {
         try await performNoBody(req)
     }
 
+    func updateEnvVar(projectId: String, envId: String, value: String, target: [String], token: String, teamId: String?) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["value": value, "target": target])
+        let req = try request(path: "/v9/projects/\(projectId)/env/\(envId)", method: "PATCH", teamId: teamId, body: body, token: token)
+        try await performNoBody(req)
+    }
+
+    // MARK: - Domains (add)
+    func addDomain(projectId: String, name: String, token: String, teamId: String?) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["name": name])
+        let req = try request(path: "/v9/projects/\(projectId)/domains", method: "POST", teamId: teamId, body: body, token: token)
+        try await performNoBody(req)
+    }
+
+    // MARK: - Cron "Run now"
+    /// A Vercel cron job is an HTTP endpoint on the deployment. There is
+    /// no public REST endpoint that triggers a cron job, so "Run now"
+    /// performs a real GET against the job's path on the production URL
+    /// and reports the HTTP status it got back. No token is sent — the
+    /// endpoint is public, exactly as Vercel invokes it.
+    func triggerCronURL(_ urlString: String) async throws -> Int {
+        guard let url = URL(string: urlString) else { throw VercelAPIError.network("Bad cron URL") }
+        var req = URLRequest(url: url)
+        req.httpMethod = "GET"
+        req.timeoutInterval = 30
+        let (_, response) = try await session.data(for: req)
+        guard let http = response as? HTTPURLResponse else { throw VercelAPIError.network("No response from cron endpoint") }
+        return http.statusCode
+    }
+
     // MARK: - Usage & analytics (endpoints vary by plan; errors fall back to Demo data in the view models)
     func usage(token: String, teamId: String?) async throws -> VercelUsage {
         let req = try request(path: "/v1/usage", teamId: teamId, token: token)

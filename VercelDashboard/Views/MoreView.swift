@@ -1,85 +1,79 @@
 import SwiftUI
 
-// Concept C · Bento Ops — More, the fifth tab.
-// Board: "Tile launcher grid. Same bento language." Analytics, Usage,
-// Alerts, Settings and Connect as a 2-column tile launcher grid.
+// Concept B · Midnight — More, the fifth tab.
+// Inset grouped list launcher (board: the More tab exists; its page
+// was never drawn, so it is specified here in Midnight language):
+// Insights (Analytics, Usage, Builds), Activity (Alerts, Notifications,
+// Widgets), App (Settings, Connect token). Nothing hides a feature —
+// every page is one tap away.
 
 struct MoreView: View {
     @EnvironmentObject var state: AppState
-    @State private var showAnalytics = false
-    @State private var showUsage = false
-    @State private var showAlerts = false
-    @State private var showSettings = false
-    @State private var showConnect = false
-
-    private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                SectionHeader(title: "Insights")
-                LazyVGrid(columns: columns, spacing: 12) {
-                    launcherTile(icon: "chart.line.uptrend.xyaxis", title: "Web analytics", subtitle: "Visitors · Pages · Referrers", color: Bento.amber) {
-                        showAnalytics = true
-                    }
-                    launcherTile(icon: "chart.bar", title: "Usage & spend", subtitle: "Plan · Credit · Products", color: Bento.peach) {
-                        showUsage = true
-                    }
+        List {
+            Section("Insights") {
+                moreRow(icon: "chart.line.uptrend.xyaxis", title: "Web analytics", subtitle: "Visitors · Pages · Referrers", color: Midnight.accent) {
+                    AnalyticsView()
                 }
-                SectionHeader(title: "Activity")
-                LazyVGrid(columns: columns, spacing: 12) {
-                    launcherTile(icon: "bell", title: "Alerts", subtitle: "\(state.alerts.filter { !$0.isRead }.count) unread", color: Bento.amber, badge: state.alerts.contains { !$0.isRead }) {
-                        showAlerts = true
-                    }
-                    launcherTile(icon: "key", title: "Connect token", subtitle: state.isConnected ? "Token in Keychain" : "Demo mode", color: Bento.success) {
-                        showConnect = true
-                    }
-                    launcherTile(icon: "gearshape", title: "Settings", subtitle: "Team · Face ID · About", color: Bento.muted) {
-                        showSettings = true
-                    }
+                moreRow(icon: "chart.bar", title: "Usage & spend", subtitle: "Plan · Credit · Products", color: Midnight.teal) {
+                    UsageView()
                 }
-                BentoTile {
-                    VStack(alignment: .leading, spacing: 8) {
-                        TileLabel(text: "About this app")
-                        Text("An independent Vercel client. Not affiliated with or endorsed by Vercel, Inc.")
-                            .font(.bentoBody(14)).foregroundStyle(Bento.muted)
-                        Link("Vercel API docs", destination: URL(string: "https://vercel.com/docs/rest-api")!)
-                            .font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(Bento.link)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                moreRow(icon: "hammer", title: "Builds", subtitle: "CI runs · Retry failed builds", color: Midnight.orange) {
+                    CIRunsView()
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
-            .padding(.bottom, 20)
-        }
-        .sheet(isPresented: $showAnalytics) { AnalyticsView() }
-        .sheet(isPresented: $showUsage) { UsageView() }
-        .sheet(isPresented: $showAlerts) { AlertsView() }
-        .sheet(isPresented: $showSettings) { SettingsView() }
-        .sheet(isPresented: $showConnect) { ConnectTokenView() }
-    }
-
-    private func launcherTile(icon: String, title: String, subtitle: String, color: Color, badge: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            BentoTile {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Image(systemName: icon)
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(color)
-                            .frame(width: 44, height: 44)
-                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(color.opacity(0.14)))
-                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.white.opacity(0.10), lineWidth: 1).allowsHitTesting(false))
-                        Spacer()
-                        if badge { Circle().fill(Bento.amber).frame(width: 9, height: 9) }
-                    }
-                    Text(title).font(.system(size: 16, weight: .bold, design: .rounded)).foregroundStyle(Bento.text)
-                    Text(subtitle).font(.bentoBody(12)).foregroundStyle(Bento.muted).lineLimit(1)
+            Section("Activity") {
+                moreRow(icon: "bell", title: "Alerts", subtitle: "\(state.alerts.filter { !$0.isRead }.count) unread", color: Midnight.orange, badge: state.alerts.contains { !$0.isRead }) {
+                    AlertsView()
+                }
+                moreRow(icon: "bell.badge", title: "Notifications", subtitle: "Push · Live Activities · Test", color: Midnight.accent) {
+                    NotificationsView()
+                }
+                moreRow(icon: "square.grid.2x2", title: "Widgets", subtitle: "Home-screen widget previews", color: Midnight.green) {
+                    WidgetsView()
+                }
+            }
+            Section("App") {
+                moreRow(icon: "gearshape", title: "Settings", subtitle: "Team · Face ID · About", color: Midnight.secondary) {
+                    SettingsView()
+                }
+                moreRow(icon: "key", title: "Connect token", subtitle: state.isConnected ? "Token in Keychain" : "Demo mode", color: Midnight.green) {
+                    ConnectTokenView()
+                }
+            }
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("About this app").font(.appTitle(17)).foregroundStyle(Midnight.text)
+                    Text("An independent Vercel client. Not affiliated with or endorsed by Vercel, Inc.")
+                        .font(.appBody(15)).foregroundStyle(Midnight.secondary)
+                    Link("Vercel API docs", destination: URL(string: "https://vercel.com/docs/rest-api")!)
+                        .font(.appBody(17)).foregroundStyle(Midnight.accent)
+                        .frame(minHeight: 44)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .listRowBackground(Midnight.card)
             }
         }
-        .buttonStyle(.plain)
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(Midnight.background)
+        .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 104) }
+    }
+
+    private func moreRow<Destination: View>(icon: String, title: String, subtitle: String, color: Color, badge: Bool = false, @ViewBuilder destination: () -> Destination) -> some View {
+        NavigationLink(destination: destination) {
+            HStack(spacing: 12) {
+                RowIcon(systemName: icon, color: color)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.appBody(17)).foregroundStyle(Midnight.text)
+                    Text(subtitle).font(.appBody(14)).foregroundStyle(Midnight.secondary)
+                }
+                Spacer()
+                if badge { Circle().fill(Midnight.orange).frame(width: 9, height: 9) }
+            }
+            .frame(minHeight: 56)
+        }
+        .listRowBackground(Midnight.card)
     }
 }

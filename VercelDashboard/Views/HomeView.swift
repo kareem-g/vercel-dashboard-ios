@@ -1,15 +1,18 @@
 import SwiftUI
 
-// Concept C · Bento Ops — Home.
-// Board: "Bento grid: 1 large + 2 medium + 3 small tiles. Entire health
-// in one screen, no scroll." Large: visitors chart (amber tile, board
-// hero). Medium: deploys + errors. Small: spend, domains, cron. Then a
-// wide latest-deployment tile, a 2-column project tile grid, and alerts.
+// Concept B · Midnight — Overview (board phone 01).
+// Hero card: "Requests · 24h" big number + 7-bar chart. Then a Health
+// grouped list (every project's latest deployment state), the latest
+// deployment, the project list, and an alerts card. The glass search
+// island (board) floats bottom-right and opens global search.
+// Analytics figures are Demo data unless a live token is connected —
+// the Web Analytics endpoint is not part of the public REST API this
+// client uses, so the numbers are labelled DEMO and never passed off
+// as live.
 
 struct HomeView: View {
     @EnvironmentObject var state: AppState
-    @State private var selectedProject: VercelProject?
-    @State private var selectedDeployment: VercelDeployment?
+    @State private var showSearch = false
     @State private var showAnalytics = false
     @State private var showUsage = false
     @State private var showAlerts = false
@@ -20,176 +23,167 @@ struct HomeView: View {
     private var readyCount: Int { state.deployments.filter { $0.displayState == .ready }.count }
     private var buildingCount: Int { state.deployments.filter { [.building, .queued, .initializing].contains($0.displayState) }.count }
     private var failedCount: Int { state.deployments.filter { $0.displayState == .error }.count }
-    private var visitors24h: Int { DemoData.analytics.visitors / 7 }
-
-    private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                // 1 large tile — visitors chart, amber (board hero tile).
-                Button { showAnalytics = true } label: {
-                    BentoTile(highlighted: true) {
+            VStack(alignment: .leading, spacing: 20) {
+                // Hero card — board: Requests · 24h, 12,408, ▲ 18%.
+                NavigationLink { AnalyticsView() } label: {
+                    MidnightCard {
                         VStack(alignment: .leading, spacing: 8) {
+                            CaptionLabel(text: "Requests · 24h")
+                            Text("12,408")
+                                .font(.displayTitle(34)).foregroundStyle(Midnight.text)
+                            Text("▲ 18% vs yesterday · storefront · production")
+                                .font(.appBody(15)).foregroundStyle(Midnight.green)
+                            BarChart(values: barChartValues(seed: "requests-24h"), color: Midnight.accent, highlightLast: true)
                             HStack {
-                                TileLabel(text: "Visitors · Today", color: Bento.background.opacity(0.7))
+                                Text(state.isDemoMode ? "Demo data" : "Demo data — live analytics need Web Analytics")
+                                    .font(.appLabel(12)).foregroundStyle(Midnight.orange)
                                 Spacer()
-                                Text("Expand chart ↗").font(.bentoLabel(12)).foregroundStyle(Bento.background.opacity(0.8))
+                                Text("Analytics ›").font(.appBody(15)).foregroundStyle(Midnight.accent)
                             }
-                            Text(formatCount(12_483))
-                                .font(.bentoNumber(36)).foregroundStyle(Bento.background)
-                            Text("↑ 18% vs yesterday · Deploys 24 · Errors 3 · Spend $18.40")
-                                .font(.bentoBody(13)).foregroundStyle(Bento.background.opacity(0.8))
-                            Sparkline(points: sparklinePoints(seed: "visitors-24h", base: 120), color: Bento.background)
-                                .frame(height: 44)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 .buttonStyle(.plain)
 
-                // 2 medium tiles — deploys + errors.
-                LazyVGrid(columns: columns, spacing: 12) {
-                    mediumTile(label: "Deploys", value: "\(state.deployments.count)", sub: "\(readyCount) live · \(buildingCount) building", color: Bento.success) {
-                        if let latest = latestDeployment { selectedDeployment = latest }
-                    }
-                    mediumTile(label: "Errors", value: "\(failedCount)", sub: failedCount > 0 ? "Needs attention" : "All clear", color: failedCount > 0 ? Bento.red : Bento.success) {
-                        showAlerts = true
-                    }
-                    // 3 small tiles — spend, domains, cron.
-                    smallTile(label: "Spend", value: "$18.40", sub: "This cycle") { showUsage = true }
-                    smallTile(label: "Domains", value: "\(DemoData.domains.count)", sub: "Connected") { }
-                    smallTile(label: "Cron", value: "\(DemoData.cronJobs.count)", sub: "Jobs scheduled") { }
-                    smallTile(label: "Projects", value: "\(state.projects.count)", sub: state.isDemoMode ? "Demo mode" : "Live") { }
-                }
-
-                // Wide latest-deployment tile.
-                if let latest = latestDeployment {
-                    Button { selectedDeployment = latest } label: {
-                        BentoTile {
-                            VStack(alignment: .leading, spacing: 10) {
-                                HStack {
-                                    TileLabel(text: "Latest deployment")
-                                    Spacer()
-                                    StatusPill(state: latest.displayState)
-                                }
-                                Text(latest.name ?? latest.uid)
-                                    .font(.bentoTitle(20)).foregroundStyle(Bento.text)
-                                Text("\(latest.branch ?? "main") · \(shortSha(latest.commitSha)) · \(timeAgo(latest.createdDate))")
-                                    .font(.monoHash()).foregroundStyle(Bento.muted)
-                                Text(latest.commitMessage ?? "")
-                                    .font(.bentoBody(14)).foregroundStyle(Bento.muted).lineLimit(2)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .sensoryFeedback(.success, trigger: latest.displayState == .ready)
-                }
-
-                // Project tiles — 2-column grid, live pulse on active.
-                SectionHeader(title: "Projects", trailing: "\(state.projects.count) total")
-                LazyVGrid(columns: columns, spacing: 12) {
-                    ForEach(state.projects) { project in
-                        projectTile(project)
-                    }
-                }
-
-                // Alerts tile.
-                Button { showAlerts = true } label: {
-                    BentoTile {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                TileLabel(text: "Alerts")
-                                Spacer()
-                                if state.alerts.contains(where: { !$0.isRead }) {
-                                    Circle().fill(Bento.amber).frame(width: 9, height: 9)
-                                }
-                            }
-                            if let alert = state.alerts.first {
-                                Text(alert.title).font(.system(size: 16, weight: .semibold, design: .rounded)).foregroundStyle(Bento.text)
-                                Text(alert.body).font(.bentoBody(13)).foregroundStyle(Bento.muted).lineLimit(1)
-                            } else {
-                                Text("No alerts — everything is quiet.").font(.bentoBody(14)).foregroundStyle(Bento.muted)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
-            .padding(.bottom, 20)
-        }
-        .refreshable { await state.refreshAll() }
-        .sheet(item: $selectedProject) { project in ProjectDetailView(project: project) }
-        .sheet(item: $selectedDeployment) { deployment in DeploymentDetailView(deployment: deployment) }
-        .sheet(isPresented: $showAnalytics) { AnalyticsView() }
-        .sheet(isPresented: $showUsage) { UsageView() }
-        .sheet(isPresented: $showAlerts) { AlertsView() }
-    }
-
-    private func mediumTile(label: String, value: String, sub: String, color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            BentoTile {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 6) {
-                        Circle().fill(color).frame(width: 8, height: 8)
-                        TileLabel(text: label)
-                    }
-                    Text(value).font(.bentoNumber(28)).foregroundStyle(Bento.text)
-                    Text(sub).font(.bentoBody(12)).foregroundStyle(Bento.muted)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func smallTile(label: String, value: String, sub: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            BentoTile {
-                VStack(alignment: .leading, spacing: 4) {
-                    TileLabel(text: label)
-                    Text(value).font(.bentoNumber(22)).foregroundStyle(Bento.text)
-                    Text(sub).font(.bentoBody(12)).foregroundStyle(Bento.muted)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func projectTile(_ project: VercelProject) -> some View {
-        Button { selectedProject = project } label: {
-            BentoTile {
+                // Health — every project's latest deployment state.
                 VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        LiveDot(color: projectState(for: project).color)
-                        Spacer()
-                        Button { state.togglePin(project) } label: {
-                            Image(systemName: project.isPinned ? "pin.fill" : "pin")
-                                .foregroundStyle(project.isPinned ? Bento.amber : Bento.faint)
+                    SectionHeader(title: "Health", trailing: "\(readyCount) ready · \(buildingCount) building · \(failedCount) failed")
+                    MidnightCard {
+                        VStack(spacing: 0) {
+                            ForEach(Array(state.projects.enumerated()), id: \.element.id) { index, project in
+                                let projectState = state.deployments.first { $0.name == project.name }?.displayState ?? .ready
+                                NavigationLink { ProjectDetailView(project: project) } label: {
+                                    HStack(spacing: 12) {
+                                        LiveDot(color: projectState.color)
+                                        Text(project.name)
+                                            .font(.appBody(17)).foregroundStyle(Midnight.text).lineLimit(1)
+                                        Spacer()
+                                        Text(projectState.label)
+                                            .font(.appBody(15)).foregroundStyle(projectState.color)
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(Midnight.tertiary)
+                                    }
+                                    .frame(minHeight: 56)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                if index < state.projects.count - 1 {
+                                    Divider().background(Midnight.separator.opacity(0.5))
+                                }
+                            }
+                            if state.projects.isEmpty {
+                                Text("No projects yet.").font(.appBody(17)).foregroundStyle(Midnight.secondary)
+                                    .frame(minHeight: 56, alignment: .leading)
+                            }
+                        }
+                    }
+                }
+
+                // Latest deployment.
+                if let latest = latestDeployment {
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionHeader(title: "Latest deployment")
+                        NavigationLink { DeploymentDetailView(deployment: latest) } label: {
+                            MidnightCard {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    HStack {
+                                        CaptionLabel(text: "Latest deployment")
+                                        Spacer()
+                                        StatusPill(state: latest.displayState)
+                                    }
+                                    Text(latest.name ?? latest.uid)
+                                        .font(.appTitle(20)).foregroundStyle(Midnight.text)
+                                    Text("\(latest.branch ?? "main") · \(shortSha(latest.commitSha)) · \(timeAgo(latest.createdDate))")
+                                        .font(.monoHash()).foregroundStyle(Midnight.secondary)
+                                    Text(latest.commitMessage ?? "")
+                                        .font(.appBody(15)).foregroundStyle(Midnight.secondary).lineLimit(2)
+                                }
+                            }
                         }
                         .buttonStyle(.plain)
                     }
-                    Text(project.name)
-                        .font(.system(size: 17, weight: .bold, design: .rounded))
-                        .foregroundStyle(Bento.text).lineLimit(1)
-                    Text(project.framework ?? "static")
-                        .font(.monoBody(12)).foregroundStyle(Bento.muted)
-                    Text(project.productionURL ?? "No domain")
-                        .font(.monoHash(11)).foregroundStyle(Bento.faint).lineLimit(1)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .buttonStyle(.plain)
-    }
 
-    private func projectState(for project: VercelProject) -> DeploymentState {
-        state.deployments.first { $0.name == project.name }?.displayState ?? .ready
+                // Projects.
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionHeader(title: "Projects", trailing: "\(state.projects.count) total")
+                    MidnightCard {
+                        VStack(spacing: 0) {
+                            ForEach(Array(state.projects.enumerated()), id: \.element.id) { index, project in
+                                NavigationLink { ProjectDetailView(project: project) } label: {
+                                    HStack(spacing: 12) {
+                                        RowIcon(systemName: "folder", color: Midnight.accent)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(project.name)
+                                                .font(.appBody(17)).foregroundStyle(Midnight.text).lineLimit(1)
+                                            Text(project.framework ?? "static")
+                                                .font(.appBody(14)).foregroundStyle(Midnight.secondary)
+                                        }
+                                        Spacer()
+                                        Text(project.productionURL ?? "No domain")
+                                            .font(.monoHash(11)).foregroundStyle(Midnight.tertiary).lineLimit(1)
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(Midnight.tertiary)
+                                    }
+                                    .frame(minHeight: 56)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                if index < state.projects.count - 1 {
+                                    Divider().background(Midnight.separator.opacity(0.5))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Alerts card.
+                NavigationLink { AlertsView() } label: {
+                    MidnightCard {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                CaptionLabel(text: "Alerts")
+                                Spacer()
+                                if state.alerts.contains(where: { !$0.isRead }) {
+                                    Circle().fill(Midnight.orange).frame(width: 9, height: 9)
+                                }
+                            }
+                            if let alert = state.alerts.first {
+                                Text(alert.title).font(.appTitle(17)).foregroundStyle(Midnight.text)
+                                Text(alert.body).font(.appBody(15)).foregroundStyle(Midnight.secondary).lineLimit(1)
+                            } else {
+                                Text("No alerts — everything is quiet.").font(.appBody(17)).foregroundStyle(Midnight.secondary)
+                            }
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+
+                if state.isDemoMode {
+                    HStack {
+                        Image(systemName: "info.circle").foregroundStyle(Midnight.orange)
+                        Text("Demo mode — sample data. Connect a Vercel token for your live account.")
+                            .font(.appBody(14)).foregroundStyle(Midnight.secondary)
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 104)
+        }
+        .refreshable { await state.refreshAll() }
+        .overlay(alignment: .bottomTrailing) {
+            GlassSearchIsland { showSearch = true }
+                .padding(.trailing, 20)
+                .padding(.bottom, 116)
+        }
+        .sheet(isPresented: $showSearch) { NavigationStack { GlobalSearchView() } }
+        .background(Midnight.background)
     }
 
     private func shortSha(_ sha: String?) -> String {

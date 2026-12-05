@@ -1,9 +1,10 @@
 import SwiftUI
 
-// Concept C · Bento Ops — Alerts.
-// Board: "Tile groups with icons." Unread count, kind icons (warm red
-// for failures, success green for ships), tap a tile to mark read, and
-// the honest note that push / Live Activities need a server.
+// Concept B · Midnight — Alerts.
+// Inset grouped list: needs-attention first, then shipped & promoted.
+// Tap a row to mark it read. In live mode the list is built from the
+// real deployments (failed → "Deploy failed", ready → "Deploy shipped").
+// Push and Live Activities live on the Notifications screen (new in v7).
 
 struct AlertsView: View {
     @EnvironmentObject var state: AppState
@@ -13,63 +14,75 @@ struct AlertsView: View {
     private var shippedAlerts: [AlertItem] { state.alerts.filter { $0.kind != .failed } }
 
     var body: some View {
-        ZStack {
-            BentoBackground()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Alerts").font(.bentoTitle(30)).foregroundStyle(Bento.text)
-                        StatusLabel(text: unreadCount > 0 ? "\(unreadCount) unread" : "All caught up", dot: unreadCount > 0 ? Bento.amber : Bento.success)
-                    }
-                    if state.alerts.isEmpty {
-                        BentoTile {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("No alerts yet.").font(.system(size: 16, weight: .semibold, design: .rounded)).foregroundStyle(Bento.text)
-                                Text("When a deploy fails or ships, it will appear here.")
-                                    .font(.bentoBody(14)).foregroundStyle(Bento.muted)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+        List {
+            Section {
+                NavigationLink { NotificationsView() } label: {
+                    HStack(spacing: 12) {
+                        RowIcon(systemName: "bell.badge", color: Midnight.accent)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Notifications").font(.appBody(17)).foregroundStyle(Midnight.text)
+                            Text("Push, Live Activities & test alert").font(.appBody(14)).foregroundStyle(Midnight.secondary)
                         }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(Midnight.tertiary)
                     }
-                    if !failedAlerts.isEmpty {
-                        SectionHeader(title: "Needs attention", trailing: "\(failedAlerts.count)")
-                        ForEach(failedAlerts) { alert in alertTile(alert) }
-                    }
-                    if !shippedAlerts.isEmpty {
-                        SectionHeader(title: "Shipped & promoted", trailing: "\(shippedAlerts.count)")
-                        ForEach(shippedAlerts) { alert in alertTile(alert) }
-                    }
-                    BentoTile {
-                        Text("Push notifications and Live Activities need a server / push provider and are not included in this client build — alerts are listed in-app. See README for how to add them.")
-                            .font(.bentoBody(13)).foregroundStyle(Bento.muted)
-                    }
+                    .frame(minHeight: 56)
                 }
-                .padding(20)
+                .listRowBackground(Midnight.card)
+            }
+            if state.alerts.isEmpty {
+                Section {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("No alerts yet.").font(.appTitle(17)).foregroundStyle(Midnight.text)
+                        Text("When a deploy fails or ships, it will appear here.")
+                            .font(.appBody(15)).foregroundStyle(Midnight.secondary)
+                    }
+                    .frame(minHeight: 56, alignment: .leading)
+                    .listRowBackground(Midnight.card)
+                }
+            }
+            if !failedAlerts.isEmpty {
+                Section("Needs attention · \(failedAlerts.count)") {
+                    ForEach(failedAlerts) { alert in alertRow(alert) }
+                }
+            }
+            if !shippedAlerts.isEmpty {
+                Section("Shipped & promoted · \(shippedAlerts.count)") {
+                    ForEach(shippedAlerts) { alert in alertRow(alert) }
+                }
             }
         }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(Midnight.background)
+        .navigationTitle("Alerts")
+        .navigationBarTitleDisplayMode(.large)
+        .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 104) }
     }
 
-    private func alertTile(_ alert: AlertItem) -> some View {
+    private func alertRow(_ alert: AlertItem) -> some View {
         Button { state.markAlertRead(alert) } label: {
-            HStack(spacing: 14) {
+            HStack(spacing: 12) {
                 Image(systemName: alertIcon(for: alert.kind))
-                    .foregroundStyle(alert.kind == .failed ? Bento.red : Bento.success)
+                    .foregroundStyle(alert.kind == .failed ? Midnight.red : Midnight.green)
                     .font(.system(size: 22))
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(alert.kind == .failed ? Bento.redSoft : Bento.successSoft))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(alert.title).font(.system(size: 16, weight: .semibold, design: .rounded)).foregroundStyle(Bento.text)
-                    Text(alert.body).font(.bentoBody(13)).foregroundStyle(Bento.muted)
+                    .background(Circle().fill(alert.kind == .failed ? Midnight.redSoft : Midnight.greenSoft))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(alert.title).font(.appBody(17)).foregroundStyle(Midnight.text)
+                    Text(alert.body).font(.appBody(14)).foregroundStyle(Midnight.secondary).lineLimit(2)
                     Text(alert.date.formatted(date: .abbreviated, time: .shortened))
-                        .font(.monoBody(11)).foregroundStyle(Bento.faint)
+                        .font(.monoBody(11)).foregroundStyle(Midnight.tertiary)
                 }
                 Spacer()
-                if !alert.isRead { Circle().fill(Bento.amber).frame(width: 9, height: 9) }
+                if !alert.isRead { Circle().fill(Midnight.orange).frame(width: 9, height: 9) }
             }
-            .padding(16)
-            .glassSurface(tint: alert.isRead ? Bento.surface.opacity(0.5) : Bento.surface2.opacity(0.65))
+            .frame(minHeight: 56)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .listRowBackground(Midnight.card)
     }
 
     private func alertIcon(for kind: AlertItem.AlertKind) -> String {

@@ -67,10 +67,32 @@ final class AppState: ObservableObject {
             if selectedTeam == nil { selectedTeam = fetchedTeams.first }
             projects = try await VercelAPI.shared.projects(token: token, teamId: activeTeamId)
             deployments = try await VercelAPI.shared.deployments(token: token, teamId: activeTeamId)
+            syncAlertsFromDeployments()
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// In live mode, alerts are real: the latest deployments become
+    /// alert items (failed → "Deploy failed", ready → "Deploy shipped"),
+    /// keeping each item's read state across refreshes.
+    private func syncAlertsFromDeployments() {
+        var items: [AlertItem] = []
+        for deployment in deployments.sorted(by: { ($0.createdAt ?? 0) > ($1.createdAt ?? 0) }).prefix(10) {
+            let id = "live-\(deployment.uid)"
+            let wasRead = alerts.first(where: { $0.id == id })?.isRead ?? false
+            let body = "\(deployment.name ?? "") · \(deployment.branch ?? "main") · \(deployment.commitMessage ?? "")"
+            switch deployment.displayState {
+            case .error:
+                items.append(AlertItem(id: id, title: "Deploy failed", body: body, date: deployment.createdDate ?? Date(), kind: .failed, isRead: wasRead))
+            case .ready:
+                items.append(AlertItem(id: id, title: "Deploy shipped", body: body, date: deployment.createdDate ?? Date(), kind: .shipped, isRead: wasRead))
+            default:
+                break
+            }
+        }
+        if !items.isEmpty { alerts = items }
     }
 
     func selectTeam(_ team: VercelTeam) async {

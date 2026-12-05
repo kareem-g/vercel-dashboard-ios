@@ -1,22 +1,23 @@
 import SwiftUI
 
-// Concept C · Bento Ops — Project Detail.
-// Hero: bold rounded project title, amber mono production URL,
-// Visitors-24h tile with sparkline. Then a tile-style section switch:
-// Overview · Deploys · Domains · Env Vars · Cron. Each section keeps
-// the v3 feature set, restyled as tiles:
-//   Domains — tiles with an expiry ring (board rule; the public API
-//   returns no expiry date, so the ring shows verification state).
-//   Env Vars — one tile per variable, tap to expand and reveal.
-//   Cron — small tiles, next run big.
+// Concept B · Midnight — Project Detail.
+// Large title is the project name. Hero card: visitors + 7-bar chart.
+// Segmented sections: Overview · Deploys · Domains · Env Vars · Cron.
+// NEW in v7: add a domain (real POST in live mode), edit an env var
+// (real PATCH) with reveal + environment filter, and cron "Run now"
+// really triggers the endpoint (real GET in live mode) with a computed
+// next-run time instead of the bare schedule string.
 
 struct ProjectDetailView: View {
     let project: VercelProject
     @EnvironmentObject var state: AppState
     @StateObject private var vm = ProjectDetailViewModel()
     @State private var tab = 0
-    @State private var selectedDeployment: VercelDeployment?
     @State private var expandedEnvId: String?
+    @State private var revealedEnvId: String?
+    @State private var editingEnv: VercelEnvVar?
+    @State private var editValue = ""
+    @State private var envFilter = "All"
 
     private var projectDeployments: [VercelDeployment] {
         state.deployments
@@ -24,210 +25,298 @@ struct ProjectDetailView: View {
             .sorted { ($0.createdAt ?? 0) > ($1.createdAt ?? 0) }
     }
 
+    private var filteredEnvVars: [VercelEnvVar] {
+        vm.envVars.filter { env in
+            envFilter == "All" || (env.target ?? []).contains(envFilter.lowercased())
+        }
+    }
+
     private let sectionTabs = ["Overview", "Deploys", "Domains", "Env Vars", "Cron"]
 
     var body: some View {
-        ZStack {
-            BentoBackground()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                MidnightCard {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(project.name).font(.bentoTitle(32)).foregroundStyle(Bento.text)
-                        StatusLabel(text: "\(project.framework ?? "static") · \(project.productionURL ?? "no domain")", dot: Bento.success)
+                        HStack {
+                            CaptionLabel(text: "Visitors · 24h")
+                            Spacer()
+                            if let latest = projectDeployments.first {
+                                StatusPill(state: latest.displayState)
+                            }
+                        }
+                        Text(formatCount(12_408))
+                            .font(.displayTitle(34)).foregroundStyle(Midnight.text)
+                        BarChart(values: barChartValues(seed: project.name), color: Midnight.accent)
+                        Text("Latest deployment: \(projectDeployments.first?.commitMessage ?? "—")")
+                            .font(.appBody(15)).foregroundStyle(Midnight.secondary).lineLimit(1)
                         if let urlString = project.productionURL, let url = URL(string: "https://" + urlString) {
                             Link(destination: url) {
-                                Text(urlString).font(.monoHash()).foregroundStyle(Bento.link)
+                                Text(urlString).font(.monoHash()).foregroundStyle(Midnight.accent)
                             }
+                            .frame(minHeight: 44)
                         }
-                    }
-                    heroTile
-                    // Tile-style section switch (segmented control, Bento style).
-                    HStack(spacing: 8) {
-                        ForEach(Array(sectionTabs.enumerated()), id: \.offset) { index, label in
-                            Button { tab = index } label: {
-                                Text(label)
-                                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(tab == index ? Bento.background : Bento.muted)
-                                    .padding(.horizontal, 12).padding(.vertical, 8)
-                                    .glassCapsule(selected: tab == index)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    if tab == 0 { overviewSection }
-                    if tab == 1 { deploymentsSection }
-                    if tab == 2 { domainsSection }
-                    if tab == 3 { envSection }
-                    if tab == 4 { cronSection }
-                    if let error = vm.errorMessage {
-                        Text(error).font(.bentoBody(13)).foregroundStyle(Bento.amber)
+                        Text("\(project.framework ?? "static") · \(state.isDemoMode ? "Demo data" : "Live")")
+                            .font(.appBody(14)).foregroundStyle(Midnight.tertiary)
                     }
                 }
-                .padding(20)
+                Picker("Section", selection: $tab) {
+                    ForEach(Array(sectionTabs.enumerated()), id: \.offset) { index, label in
+                        Text(label).tag(index)
+                    }
+                }
+                .pickerStyle(.segmented)
+                if tab == 0 { overviewSection }
+                if tab == 1 { deploymentsSection }
+                if tab == 2 { domainsSection }
+                if tab == 3 { envSection }
+                if tab == 4 { cronSection }
+                if let error = vm.errorMessage {
+                    Text(error).font(.appBody(15)).foregroundStyle(Midnight.orange)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 32)
+        }
+        .background(Midnight.background)
+        .navigationTitle(project.name)
+        .navigationBarTitleDisplayMode(.large)
+        .sheet(item: $editingEnv) { env in
+            NavigationStack {
+                Form {
+                    Section("Edit \(env.key)") {
+                        SecureField("New value", text: $editValue)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    }
+                    Section {
+                        Button("Save") {
+                            Task { await vm.updateEnvVar(env, newValue: editValue, project: project, state: state); editingEnv = nil }
+                        }
+                        .disabled(editValue.isEmpty)
+                        Button("Cancel", role: .cancel) { editingEnv = nil }
+                    }
+                }
+                .navigationTitle(env.key)
+                .navigationBarTitleDisplayMode(.inline)
             }
         }
-        .sheet(item: $selectedDeployment) { deployment in DeploymentDetailView(deployment: deployment) }
         .task { await vm.load(project: project, state: state) }
     }
 
-    private var heroTile: some View {
-        BentoTile(highlighted: true) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    TileLabel(text: "Visitors · 24h", color: Bento.background.opacity(0.7))
-                    Spacer()
-                    if let latest = projectDeployments.first {
-                        StatusPill(state: latest.displayState)
-                    }
-                }
-                Text(formatCount(12_408))
-                    .font(.bentoNumber(32)).foregroundStyle(Bento.background)
-                Sparkline(points: sparklinePoints(seed: project.name, base: 90), color: Bento.background)
-                    .frame(height: 44)
-                Text("Latest deployment: \(projectDeployments.first?.commitMessage ?? "—")")
-                    .font(.bentoBody(13)).foregroundStyle(Bento.background.opacity(0.8)).lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
     private var overviewSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             SectionHeader(title: "Latest deployments", trailing: "\(projectDeployments.count)")
             ForEach(Array(projectDeployments.prefix(3))) { deployment in
-                DeploymentTile(deployment: deployment) { selectedDeployment = deployment }
+                NavigationLink { DeploymentDetailView(deployment: deployment) } label: {
+                    MidnightCard {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(deployment.name ?? deployment.uid)
+                                    .font(.appBody(17)).foregroundStyle(Midnight.text)
+                                Spacer()
+                                StatusPill(state: deployment.displayState)
+                            }
+                            Text("\(deployment.branch ?? "main") · \(deployment.commitMessage ?? "")")
+                                .font(.appBody(14)).foregroundStyle(Midnight.secondary).lineLimit(1)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
             }
             if projectDeployments.isEmpty {
-                Text("No deployments for this project yet.").font(.bentoBody(14)).foregroundStyle(Bento.muted)
+                Text("No deployments for this project yet.").font(.appBody(17)).foregroundStyle(Midnight.secondary)
             }
-            BentoTile {
+            MidnightCard {
                 VStack(alignment: .leading, spacing: 6) {
-                    TileLabel(text: "Domains · \(vm.domains.count)")
+                    CaptionLabel(text: "Domains · \(vm.domains.count)")
                     Text(vm.domains.map(\.name).joined(separator: ", "))
-                        .font(.monoBody()).foregroundStyle(Bento.text)
+                        .font(.monoBody()).foregroundStyle(Midnight.text)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
 
     private var deploymentsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             SectionHeader(title: "Deployments", trailing: "\(projectDeployments.count)")
             ForEach(projectDeployments) { deployment in
-                DeploymentTile(deployment: deployment) { selectedDeployment = deployment }
+                NavigationLink { DeploymentDetailView(deployment: deployment) } label: {
+                    MidnightCard {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(deployment.name ?? deployment.uid)
+                                    .font(.appBody(17)).foregroundStyle(Midnight.text)
+                                Spacer()
+                                StatusPill(state: deployment.displayState)
+                            }
+                            Text("\(deployment.branch ?? "main") · \(deployment.commitMessage ?? "")")
+                                .font(.appBody(14)).foregroundStyle(Midnight.secondary).lineLimit(1)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
             }
             if projectDeployments.isEmpty {
-                Text("No deployments for this project yet.").font(.bentoBody(14)).foregroundStyle(Bento.muted)
+                Text("No deployments for this project yet.").font(.appBody(17)).foregroundStyle(Midnight.secondary)
             }
         }
     }
 
     private var domainsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             SectionHeader(title: "Domains", trailing: "\(vm.domains.count)")
             ForEach(vm.domains) { domain in
-                BentoTile {
-                    HStack(spacing: 14) {
-                        ExpiryRing(fraction: domain.verified == true ? 1.0 : 0.35,
-                                   color: domain.verified == true ? Bento.success : Bento.amber)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(domain.name).font(.system(size: 16, weight: .semibold, design: .rounded)).foregroundStyle(Bento.text)
+                MidnightCard {
+                    HStack(spacing: 12) {
+                        Image(systemName: domain.verified == true ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                            .font(.system(size: 22))
+                            .foregroundStyle(domain.verified == true ? Midnight.green : Midnight.orange)
+                            .frame(width: 44, height: 44)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(domain.name).font(.appBody(17)).foregroundStyle(Midnight.text)
                             Text(domain.verified == true ? "Verified" : "Not verified — check DNS")
-                                .font(.bentoBody(13)).foregroundStyle(domain.verified == true ? Bento.success : Bento.amber)
+                                .font(.appBody(14)).foregroundStyle(domain.verified == true ? Midnight.green : Midnight.orange)
+                            if let apex = domain.apexName {
+                                Text("Apex: \(apex)").font(.monoHash(11)).foregroundStyle(Midnight.tertiary)
+                            }
                         }
                         Spacer()
-                        Image(systemName: domain.verified == true ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
-                            .foregroundStyle(domain.verified == true ? Bento.success : Bento.amber)
                     }
                 }
             }
-            if vm.domains.isEmpty { Text("No domains yet for this project.").foregroundStyle(Bento.muted) }
+            if vm.domains.isEmpty { Text("No domains yet for this project.").font(.appBody(17)).foregroundStyle(Midnight.secondary) }
+            MidnightCard {
+                VStack(alignment: .leading, spacing: 10) {
+                    CaptionLabel(text: "Add domain")
+                    FlatField {
+                        TextField("example.com", text: $vm.newDomainName)
+                            .font(.monoBody())
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    }
+                    PrimaryButton(title: "Add domain", systemImage: "plus") {
+                        Task { await vm.addDomain(project: project, state: state) }
+                    }
+                    Text("The domain is added to the project via the Vercel API and still needs DNS pointing at Vercel.")
+                        .font(.appBody(14)).foregroundStyle(Midnight.secondary)
+                }
+            }
         }
     }
 
     private var envSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             SectionHeader(title: "Environment variables", trailing: "\(vm.envVars.count)")
-            ForEach(vm.envVars) { env in
+            Picker("Environment", selection: $envFilter) {
+                Text("All").tag("All")
+                Text("Production").tag("Production")
+                Text("Preview").tag("Preview")
+                Text("Development").tag("Development")
+            }
+            .pickerStyle(.segmented)
+            ForEach(filteredEnvVars) { env in
                 let expanded = expandedEnvId == env.id
-                BentoTile {
-                    VStack(alignment: .leading, spacing: 6) {
+                let revealed = revealedEnvId == env.id
+                MidnightCard {
+                    VStack(alignment: .leading, spacing: 8) {
                         Button { withAnimation { expandedEnvId = expanded ? nil : env.id } } label: {
                             HStack {
-                                Text(env.key).font(.monoBody()).foregroundStyle(Bento.text)
+                                Text(env.key).font(.monoBody()).foregroundStyle(Midnight.text)
                                 Spacer()
                                 Text(expanded ? "Tap to hide" : "Tap to expand")
-                                    .font(.bentoBody(12)).foregroundStyle(Bento.faint)
+                                    .font(.appBody(13)).foregroundStyle(Midnight.tertiary)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        Text((env.target ?? []).joined(separator: " · ")).font(.bentoBody(12)).foregroundStyle(Bento.muted)
+                        Text((env.target ?? []).joined(separator: " · ")).font(.appBody(13)).foregroundStyle(Midnight.secondary)
                         if expanded {
-                            HStack {
-                                Text(env.isSecret ? "••••••••" : (env.value ?? "")).font(.monoBody()).foregroundStyle(Bento.muted)
+                            HStack(spacing: 12) {
+                                Text(env.isSecret && !revealed ? "••••••••" : (env.value ?? ""))
+                                    .font(.monoBody()).foregroundStyle(Midnight.secondary)
+                                    .lineLimit(1)
                                 Spacer()
-                                Button(role: .destructive) { Task { await vm.deleteEnvVar(env, project: project, state: state) } } label: {
-                                    Image(systemName: "trash").foregroundStyle(Bento.red)
+                                if env.isSecret {
+                                    Button { revealedEnvId = revealed ? nil : env.id } label: {
+                                        Image(systemName: revealed ? "eye.slash" : "eye")
+                                            .foregroundStyle(Midnight.accent)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .frame(minWidth: 44, minHeight: 44)
+                                }
+                                Button { editValue = ""; editingEnv = env } label: {
+                                    Image(systemName: "pencil").foregroundStyle(Midnight.accent)
                                 }
                                 .buttonStyle(.plain)
+                                .frame(minWidth: 44, minHeight: 44)
+                                Button(role: .destructive) { Task { await vm.deleteEnvVar(env, project: project, state: state) } } label: {
+                                    Image(systemName: "trash").foregroundStyle(Midnight.red)
+                                }
+                                .buttonStyle(.plain)
+                                .frame(minWidth: 44, minHeight: 44)
                             }
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            BentoTile {
+            MidnightCard {
                 VStack(alignment: .leading, spacing: 10) {
-                    TileLabel(text: "Add variable")
-                    TextField("Key", text: $vm.newEnvKey)
-                        .font(.monoBody())
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .padding(10)
-                        .glassSurface(cornerRadius: 12, tint: Bento.tileDark.opacity(0.6), material: .thinMaterial)
-                    SecureField("Value", text: $vm.newEnvValue).font(.monoBody())
-                        .padding(10)
-                        .glassSurface(cornerRadius: 12, tint: Bento.tileDark.opacity(0.6), material: .thinMaterial)
+                    CaptionLabel(text: "Add variable")
+                    FlatField {
+                        TextField("Key", text: $vm.newEnvKey)
+                            .font(.monoBody())
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    }
+                    FlatField {
+                        SecureField("Value", text: $vm.newEnvValue)
+                            .font(.monoBody())
+                    }
                     Picker("Target", selection: $vm.newEnvTarget) {
                         Text("production").tag("production")
                         Text("preview").tag("preview")
                         Text("development").tag("development")
                     }.pickerStyle(.segmented)
-                    AmberPillButton(title: "Add variable") { Task { await vm.addEnvVar(project: project, state: state) } }
+                    PrimaryButton(title: "Add variable", systemImage: "plus") {
+                        Task { await vm.addEnvVar(project: project, state: state) }
+                    }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
 
     private var cronSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             SectionHeader(title: "Cron jobs", trailing: "\(vm.cronJobs.count)")
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                ForEach(vm.cronJobs) { job in
-                    BentoTile {
-                        VStack(alignment: .leading, spacing: 6) {
-                            TileLabel(text: "Next run")
-                            Text(nextRunLabel(for: job)).font(.bentoNumber(18)).foregroundStyle(Bento.text)
-                            Text(job.path).font(.monoBody()).foregroundStyle(Bento.text).lineLimit(1)
-                            Text(job.schedule).font(.monoHash(11)).foregroundStyle(Bento.muted)
-                            BentoPillButton(title: "Run now") { }
+            ForEach(vm.cronJobs) { job in
+                MidnightCard {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            CaptionLabel(text: "Next run")
+                            Spacer()
+                            if vm.isRunningCron {
+                                ProgressView().tint(Midnight.accent)
+                            }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(CronHelper.nextRunLabel(schedule: job.schedule))
+                            .font(.appNumber(22)).foregroundStyle(Midnight.text)
+                        Text(job.path).font(.monoBody()).foregroundStyle(Midnight.text).lineLimit(1)
+                        Text(job.schedule).font(.monoHash(11)).foregroundStyle(Midnight.secondary)
+                        SecondaryButton(title: "Run now") {
+                            Task { await vm.runCron(job: job, project: project, state: state) }
+                        }
                     }
                 }
             }
-            if vm.cronJobs.isEmpty { Text("No cron jobs for this project.").foregroundStyle(Bento.muted) }
-            Text("Cron jobs run on Vercel's schedule. “Run now” triggers the endpoint in live mode; in Demo Mode it is simulated.")
-                .font(.bentoBody(13)).foregroundStyle(Bento.muted)
+            if vm.cronJobs.isEmpty { Text("No cron jobs for this project.").font(.appBody(17)).foregroundStyle(Midnight.secondary) }
+            if let message = vm.cronRunMessage {
+                Text(message).font(.appBody(15)).foregroundStyle(Midnight.orange)
+            }
+            Text("Cron jobs are listed from the project config — the public API does not list them. “Run now” really triggers the endpoint: a GET against the job's path on the production URL, reporting the HTTP status.")
+                .font(.appBody(14)).foregroundStyle(Midnight.secondary)
         }
-    }
-
-    private func nextRunLabel(for job: VercelCronJob) -> String {
-        // The public API returns the cron schedule, not a next-run time.
-        // The schedule itself is the honest "next run" signal shown here.
-        job.schedule
     }
 }

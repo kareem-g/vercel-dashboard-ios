@@ -1,9 +1,10 @@
 import SwiftUI
 
-// Concept C · Bento Ops — Deployment Detail.
-// Board: "Tiles for meta / build / logs stacked. Consistent with Home
-// language." Status tile, meta tile, 2×2 action tiles behind a
-// confirmation alert, a live build-log tile, preview URL as an amber link.
+// Concept B · Midnight — Deployment Detail.
+// Status card, meta list, actions (Redeploy / Retry / Promote /
+// Roll back / Cancel — Retry is new in v7, shown only for failed
+// deployments; every action behind a confirmation), a live build-log
+// preview, and the preview URL as a System Blue link.
 
 struct DeploymentDetailView: View {
     let deployment: VercelDeployment
@@ -13,75 +14,96 @@ struct DeploymentDetailView: View {
     @State private var pendingAction: DeploymentAction?
     @State private var showLogs = false
 
+    private var actions: [DeploymentAction] {
+        var list: [DeploymentAction] = [.redeploy]
+        if deployment.displayState == .error { list.append(.retry) }
+        list += [.promote, .rollback, .cancel]
+        return list
+    }
+
     var body: some View {
-        ZStack {
-            BentoBackground()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    // Status tile.
-                    BentoTile {
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack {
-                                StatusPill(state: deployment.displayState)
-                                Spacer()
-                                Text(deployment.target ?? "")
-                                    .font(.bentoLabel(12)).foregroundStyle(Bento.muted)
-                            }
-                            Text(deployment.name ?? "Deployment")
-                                .font(.bentoTitle(30)).foregroundStyle(Bento.text)
-                            Text(deployment.commitMessage ?? "")
-                                .font(.bentoBody(15)).foregroundStyle(Bento.muted)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                MidnightCard {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            StatusPill(state: deployment.displayState)
+                            Spacer()
+                            Text(deployment.target ?? "")
+                                .font(.appLabel(13)).foregroundStyle(Midnight.secondary)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(deployment.name ?? "Deployment")
+                            .font(.displayTitle(28)).foregroundStyle(Midnight.text)
+                        Text(deployment.commitMessage ?? "")
+                            .font(.appBody(17)).foregroundStyle(Midnight.secondary)
                     }
-                    // Meta tile.
-                    BentoTile {
-                        VStack(alignment: .leading, spacing: 10) {
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionHeader(title: "Details")
+                    MidnightCard {
+                        VStack(spacing: 0) {
                             detailRow("Branch", deployment.branch ?? "main", mono: true)
                             detailRow("Commit", shortSha(deployment.commitSha), mono: true)
                             detailRow("Author", deployment.author ?? "—", mono: false)
                             detailRow("Created", deployment.createdDate?.formatted(date: .abbreviated, time: .shortened) ?? "—", mono: false)
                             detailRow("URL", deployment.url ?? "—", mono: true)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    if let urlString = deployment.url, let url = URL(string: "https://" + urlString) {
-                        Link(destination: url) {
-                            HStack {
-                                Image(systemName: "safari")
-                                Text("Open preview").font(.system(size: 15, weight: .semibold, design: .rounded))
-                            }
-                            .foregroundStyle(Bento.link)
+                }
+                if let urlString = deployment.url, let url = URL(string: "https://" + urlString) {
+                    Link(destination: url) {
+                        HStack {
+                            Image(systemName: "safari")
+                            Text("Open preview").font(.appBody(17))
                         }
+                        .foregroundStyle(Midnight.accent)
                     }
+                    .frame(minHeight: 44)
+                }
+                VStack(alignment: .leading, spacing: 10) {
                     SectionHeader(title: "Actions")
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                        ForEach([DeploymentAction.redeploy, .promote, .rollback, .cancel], id: \.self) { action in
-                            Button {
-                                pendingAction = action
-                            } label: {
-                                HStack(spacing: 8) {
-                                    Image(systemName: actionIcon(action))
-                                    Text(action.label).font(.system(size: 15, weight: .semibold, design: .rounded))
+                    MidnightCard {
+                        VStack(spacing: 0) {
+                            ForEach(Array(actions.enumerated()), id: \.element) { index, action in
+                                Button { pendingAction = action } label: {
+                                    HStack(spacing: 12) {
+                                        RowIcon(systemName: action.icon, color: action.isDestructive ? Midnight.red : Midnight.accent)
+                                        Text(action.label)
+                                            .font(.appBody(17))
+                                            .foregroundStyle(action.isDestructive ? Midnight.red : Midnight.text)
+                                        Spacer()
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(Midnight.tertiary)
+                                    }
+                                    .frame(minHeight: 56)
+                                    .contentShape(Rectangle())
                                 }
-                                .foregroundStyle(action.isDestructive ? Bento.red : Bento.text)
-                                .frame(maxWidth: .infinity).padding(.vertical, 14)
-                                .glassSurface(cornerRadius: 16, tint: action.isDestructive ? Bento.redSoft : Bento.surface2.opacity(0.6))
+                                .buttonStyle(.plain)
+                                if index < actions.count - 1 {
+                                    Divider().background(Midnight.separator.opacity(0.5))
+                                }
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                     if let message = vm.actionMessage {
-                        Text(message).font(.bentoBody(13)).foregroundStyle(Bento.amber)
+                        Text(message).font(.appBody(15)).foregroundStyle(Midnight.orange)
                     }
-                    SectionHeader(title: "Build log", trailing: "Live")
-                    LogTile(lines: logPreviewLines)
-                    AmberPillButton(title: "View full logs") { showLogs = true }
                 }
-                .padding(20)
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionHeader(title: "Build log", trailing: "Live")
+                    LogTerminal(lines: logPreviewLines)
+                    SecondaryButton(title: "View full logs") { showLogs = true }
+                }
             }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 32)
         }
-        .sheet(isPresented: $showLogs) { LogsView(deployment: deployment) }
+        .background(Midnight.background)
+        .navigationTitle(deployment.name ?? "Deployment")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showLogs) { NavigationStack { LogsView(deployment: deployment) } }
         .task { await logsVM.load(deployment: deployment, state: state) }
         .alert(item: $pendingAction) { action in
             Alert(
@@ -98,7 +120,7 @@ struct DeploymentDetailView: View {
     private var logPreviewLines: [(String, Color)] {
         let events = Array(logsVM.events.prefix(6))
         if events.isEmpty {
-            return [("# no log lines yet — open full logs to refresh", Bento.faint)]
+            return [("# no log lines yet — open full logs to refresh", Midnight.tertiary)]
         }
         return events.map { event in
             (event.message, levelColor(event.displayLevel))
@@ -107,30 +129,22 @@ struct DeploymentDetailView: View {
 
     private func levelColor(_ level: String) -> Color {
         switch level.lowercased() {
-        case "warning": return Bento.amber
-        case "error": return Bento.red
-        default: return Bento.success
+        case "warning": return Midnight.orange
+        case "error": return Midnight.red
+        default: return Midnight.green
         }
     }
 
     private func detailRow(_ label: String, _ value: String, mono: Bool) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Text(label).font(.bentoLabel(12)).foregroundStyle(Bento.muted)
+            Text(label).font(.appLabel(13)).foregroundStyle(Midnight.secondary)
                 .frame(width: 72, alignment: .leading)
             Text(value)
-                .font(mono ? .monoBody() : .bentoBody(14))
-                .foregroundStyle(Bento.text)
+                .font(mono ? .monoBody() : .appBody(17))
+                .foregroundStyle(Midnight.text)
             Spacer()
         }
-    }
-
-    private func actionIcon(_ action: DeploymentAction) -> String {
-        switch action {
-        case .redeploy: return "arrow.clockwise"
-        case .promote: return "arrow.up.circle"
-        case .rollback: return "arrow.uturn.backward"
-        case .cancel: return "xmark.circle"
-        }
+        .padding(.vertical, 6)
     }
 
     private func shortSha(_ sha: String?) -> String {

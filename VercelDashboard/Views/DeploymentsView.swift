@@ -1,29 +1,34 @@
 import SwiftUI
 
-// Concept C · Bento Ops — Deployments.
-// Board: "Tile timeline — each deploy a wide tile. Status color fills
-// tile edge." Search across branch / commit / author, Production vs
-// Preview segmented control, status chips, newest first, mono hashes.
+// Concept B · Midnight — Deployments (board phone 02).
+// Grouped list · 56pt rows. Search (branch / commit / author), Production
+// vs Preview segmented control, status chips, and a project filter.
+// Rows show the status dot, commit hash, message and time; tap pushes
+// the deployment detail. "Builds" (CI runs) lives under More.
 
 struct DeploymentsView: View {
     @EnvironmentObject var state: AppState
     @StateObject private var vm = DeploymentsViewModel()
+    @State private var projectFilter: String = "All"
 
     private var deployments: [VercelDeployment] {
-        vm.filteredDeployments(from: state).sorted { ($0.createdAt ?? 0) > ($1.createdAt ?? 0) }
+        vm.filteredDeployments(from: state)
+            .filter { projectFilter == "All" || $0.name == projectFilter }
+            .sorted { ($0.createdAt ?? 0) > ($1.createdAt ?? 0) }
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                SectionHeader(title: "Deployments", trailing: "\(deployments.count) shown")
-                SearchField(text: $vm.searchText, placeholder: "Search branch, commit, author")
+        List {
+            Section {
                 Picker("Environment", selection: $vm.environmentFilter) {
                     Text("All").tag("All")
                     Text("Production").tag("Production")
                     Text("Preview").tag("Preview")
                 }
                 .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
+
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         statusChip(nil, label: "All statuses")
@@ -31,26 +36,40 @@ struct DeploymentsView: View {
                             statusChip(status, label: status.label)
                         }
                     }
+                    .padding(.horizontal, 20)
                 }
-                ForEach(deployments) { deployment in
-                    DeploymentTile(deployment: deployment) { vm.selectedDeployment = deployment }
-                }
-                if deployments.isEmpty {
-                    BentoTile {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("No deployments match those filters.").font(.system(size: 16, weight: .semibold, design: .rounded)).foregroundStyle(Bento.text)
-                            Text("Clear the search or pick a different status.").font(.bentoBody(14)).foregroundStyle(Bento.muted)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+
+                Picker("Project", selection: $projectFilter) {
+                    Text("All projects").tag("All")
+                    ForEach(state.projects, id: \.id) { project in
+                        Text(project.name).tag(project.name)
                     }
                 }
+                .listRowBackground(Midnight.card)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
-            .padding(.bottom, 20)
+
+            Section("Deployments · \(deployments.count) shown") {
+                ForEach(deployments) { deployment in
+                    DeploymentRow(deployment: deployment)
+                }
+                if deployments.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("No deployments match those filters.").font(.appBody(17)).foregroundStyle(Midnight.text)
+                        Text("Clear the search or pick a different status.").font(.appBody(15)).foregroundStyle(Midnight.secondary)
+                    }
+                    .frame(minHeight: 56, alignment: .leading)
+                    .listRowBackground(Midnight.card)
+                }
+            }
         }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(Midnight.background)
+        .searchable(text: $vm.searchText, prompt: "Search branch, commit, author")
         .refreshable { await state.refreshAll() }
-        .sheet(item: $vm.selectedDeployment) { deployment in DeploymentDetailView(deployment: deployment) }
+        .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 104) }
     }
 
     private func statusChip(_ status: DeploymentState?, label: String) -> some View {
@@ -60,48 +79,42 @@ struct DeploymentsView: View {
         } label: {
             HStack(spacing: 6) {
                 if let status { Circle().fill(status.color).frame(width: 7, height: 7) }
-                Text(label).font(.system(size: 13, weight: .semibold, design: .rounded))
+                Text(label).font(.appLabel(13))
             }
-            .foregroundStyle(selected ? Bento.background : Bento.muted)
+            .foregroundStyle(selected ? .white : Midnight.secondary)
             .padding(.horizontal, 14).padding(.vertical, 8)
-            .glassCapsule(selected: selected)
+            .background(Capsule().fill(selected ? Midnight.accent : Midnight.card))
         }
         .buttonStyle(.plain)
     }
 }
 
-/// A wide deployment tile — the deployment's status color fills the tile's
-/// left edge (board rule), so status is visible at a glance.
-struct DeploymentTile: View {
+/// One deployment row — grouped-list row, ≥56pt, status dot + hash.
+/// Used by Deployments, Logs (pick a deployment) and Project Detail.
+struct DeploymentRow: View {
     let deployment: VercelDeployment
-    var action: () -> Void
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 0) {
-                Rectangle().fill(deployment.displayState.color).frame(width: 5)
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 8) {
-                            Text(deployment.name ?? deployment.uid)
-                                .font(.system(size: 17, weight: .semibold, design: .rounded)).foregroundStyle(Bento.text)
-                            StatusPill(state: deployment.displayState)
-                        }
-                        Text("\(deployment.branch ?? "main") · \(shortSha(deployment.commitSha))")
-                            .font(.monoHash()).foregroundStyle(Bento.muted).lineLimit(1)
-                        Text(deployment.commitMessage ?? "")
-                            .font(.bentoBody(13)).foregroundStyle(Bento.muted).lineLimit(1)
-                        Text("\(deployment.target ?? "") · \(deployment.author ?? "") · \(timeAgo(deployment.createdDate))")
-                            .font(.monoBody(11)).foregroundStyle(Bento.faint)
+        NavigationLink { DeploymentDetailView(deployment: deployment) } label: {
+            HStack(spacing: 12) {
+                StatusDot(state: deployment.displayState)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        Text(deployment.name ?? deployment.uid)
+                            .font(.appBody(17)).foregroundStyle(Midnight.text).lineLimit(1)
+                        Text(shortSha(deployment.commitSha))
+                            .font(.monoHash(12)).foregroundStyle(Midnight.secondary)
                     }
-                    Spacer()
-                    Image(systemName: "chevron.right").foregroundStyle(Bento.faint)
+                    Text(deployment.commitMessage ?? "")
+                        .font(.appBody(14)).foregroundStyle(Midnight.secondary).lineLimit(1)
+                    Text("\(deployment.branch ?? "main") · \(deployment.target ?? "") · \(deployment.author ?? "") · \(timeAgo(deployment.createdDate))")
+                        .font(.monoBody(11)).foregroundStyle(Midnight.tertiary).lineLimit(1)
                 }
-                .padding(16)
+                Spacer()
+                StatusPill(state: deployment.displayState)
             }
-            .glassSurface()
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .frame(minHeight: 56)
         }
-        .buttonStyle(.plain)
+        .listRowBackground(Midnight.card)
     }
 
     private func shortSha(_ sha: String?) -> String {
@@ -110,5 +123,5 @@ struct DeploymentTile: View {
     }
 }
 
-// Backwards-compatible name used by LogsHomeView / ProjectDetailView.
-typealias DeploymentRow = DeploymentTile
+// Backwards-compatible name used by older views.
+typealias DeploymentTile = DeploymentRow

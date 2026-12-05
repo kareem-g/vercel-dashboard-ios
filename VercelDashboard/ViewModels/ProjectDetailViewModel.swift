@@ -10,6 +10,9 @@ final class ProjectDetailViewModel: ObservableObject {
     @Published var newEnvKey = ""
     @Published var newEnvValue = ""
     @Published var newEnvTarget = "production"
+    @Published var newDomainName = ""
+    @Published var cronRunMessage: String?
+    @Published var isRunningCron = false
 
     func load(project: VercelProject, state: AppState) async {
         if state.isDemoMode {
@@ -57,6 +60,62 @@ final class ProjectDetailViewModel: ObservableObject {
             await load(project: project, state: state)
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    func updateEnvVar(_ env: VercelEnvVar, newValue: String, project: VercelProject, state: AppState) async {
+        if state.isDemoMode {
+            if let index = envVars.firstIndex(of: env) {
+                envVars[index] = VercelEnvVar(id: env.id, key: env.key, value: newValue, type: env.type, target: env.target, configurationId: env.configurationId)
+            }
+            return
+        }
+        guard let token = state.token else { return }
+        do {
+            try await VercelAPI.shared.updateEnvVar(projectId: project.id, envId: env.id, value: newValue, target: env.target ?? ["production"], token: token, teamId: state.activeTeamId)
+            await load(project: project, state: state)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func addDomain(project: VercelProject, state: AppState) async {
+        let name = newDomainName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { errorMessage = "Enter a domain name."; return }
+        if state.isDemoMode {
+            domains.append(VercelDomain(name: name, apexName: nil, verified: false, configuredBy: "vercel"))
+            newDomainName = ""
+            return
+        }
+        guard let token = state.token else { return }
+        do {
+            try await VercelAPI.shared.addDomain(projectId: project.id, name: name, token: token, teamId: state.activeTeamId)
+            newDomainName = ""
+            await load(project: project, state: state)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// "Run now" for a cron job: a real GET against the job's path on the
+    /// production URL (that is exactly how Vercel invokes it). Reports the
+    /// HTTP status back; in Demo Mode it is simulated and says so.
+    func runCron(job: VercelCronJob, project: VercelProject, state: AppState) async {
+        isRunningCron = true
+        defer { isRunningCron = false }
+        if state.isDemoMode {
+            cronRunMessage = "Demo Mode: \(job.path) run simulated — connect a token to trigger it for real."
+            return
+        }
+        guard let host = project.productionURL, !host.isEmpty else {
+            cronRunMessage = "No production URL for this project, so the cron path cannot be triggered."
+            return
+        }
+        do {
+            let status = try await VercelAPI.shared.triggerCronURL("https://" + host + job.path)
+            cronRunMessage = "\(job.path) triggered — HTTP \(status)."
+        } catch {
+            cronRunMessage = error.localizedDescription
         }
     }
 }
